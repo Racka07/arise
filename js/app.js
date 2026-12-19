@@ -333,26 +333,49 @@ function hunterPanel() {
       <div class="kpi"><b>${fmt(sessions)}</b><span>Sessions</span></div>
       <div class="kpi"><b>${fmt(v.volume / 1000, 1)}t</b><span>Volume</span></div>
     </div>
+    <p style="margin:14px 0 0"><a class="btn" href="#/plan">Today's plan ▸</a></p>
   </section>`;
 }
 
-function coachList(messages, limit = 6, showExercise = true) {
+function coachExerciseLink(name) {
+  const n = name.toLowerCase();
+  const h = [...state.full.histories.values()].find((x) => x.title.toLowerCase() === n || x.key.toLowerCase() === n);
+  return h ? `<a href="${exLink(h.key)}">${esc(name)}</a>` : esc(name);
+}
+
+function coachItem(m, showExercise) {
+  const ex = showExercise && m.exercise ? `<span class="ex">${coachExerciseLink(m.exercise)}</span>` : '';
+  const next = m.next ? `<span class="next">Next: <b class="num">${esc(m.next)}</b></span>` : '';
+  return `<li class="msg t-${m.type}"><time>${m.date ? esc(shortDate(m.date)) : ''}</time><div>${ex}<p>${esc(m.message)}</p>${next}</div></li>`;
+}
+
+/** Coach messages grouped by type (stuck, fix, swap, up, progress, add, note). */
+function coachGroups(messages, { perGroup = 4, showExercise = true } = {}) {
   if (!messages.length) return `<p class="empty">No System messages.</p>`;
-  return `<ul class="list">${messages.slice(0, limit).map((m) => {
-    let ex = '';
-    if (showExercise && m.exercise) {
-      const h = [...state.full.histories.values()].find((x) => x.title.toLowerCase() === m.exercise.toLowerCase().trim() || x.key.toLowerCase() === m.exercise.toLowerCase().trim());
-      ex = `<span class="ex">${h ? `<a href="${exLink(h.key)}">${esc(m.exercise)}</a>` : esc(m.exercise)}</span>`;
-    }
-    return `<li class="msg"><time>${m.date ? esc(shortDate(m.date)) : ''}</time><p>${esc(m.message)}</p>${ex}</li>`;
-  }).join('')}</ul>`;
+  return `<div class="coach-groups">${A.groupCoach(messages).map((g) => {
+    const shown = g.messages.slice(0, perGroup);
+    const more = g.messages.slice(perGroup);
+    return `<div class="coach-group t-${g.type}">
+      <div class="coach-head"><span class="badge type">${esc(g.label)}</span><span class="muted">${g.messages.length}</span></div>
+      <ul class="list">${shown.map((m) => coachItem(m, showExercise)).join('')}</ul>
+      ${more.length ? `<details><summary class="muted">${more.length} more</summary><ul class="list">${more.map((m) => coachItem(m, showExercise)).join('')}</ul></details>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+const KIND_LABELS = { up: 'Level up', progress: 'Progress', stuck: 'Stuck', fix: 'Fix', swap: 'Swap', note: 'Comeback', add: 'New' };
+function kindBadge(kind) {
+  return `<span class="badge type t-${esc(kind)}">${esc(KIND_LABELS[kind] || kind)}</span>`;
 }
 
 function alertsPanel() {
   const v = state.view;
   const alerts = [];
   if (v.deload.warn) alerts.push(['bad', '!', `<b>Deload recommended.</b> No new record for ${v.deload.weeksSincePR} weeks. Take a lighter week (about 50–60% of normal volume), then come back fresh.`]);
-  if (v.repRange.warn) alerts.push(['warn', '!', `<b>Rep range:</b> ${Math.round(v.repRange.lowShare * 100)}% of your sets in the last 4 weeks were under 6 reps. For muscle size, keep most sets in the 6–15 range.`]);
+  if (v.repRange.warn) {
+    const rr = v.repRange;
+    alerts.push(['warn', '!', `<b>Rep range:</b> only ${Math.round(rr.inShare * 100)}% of your sets in the last 4 weeks were in your ${A.REP_RANGE.min}–${A.REP_RANGE.max} target (${Math.round(rr.lowShare * 100)}% under ${A.REP_RANGE.min}, ${Math.round(rr.highShare * 100)}% over ${A.REP_RANGE.max}). ${rr.direction === 'low' ? 'Go one step lighter.' : 'Go one step heavier.'}`]);
+  }
   const low = v.scan.filter((s) => s.status === 'low');
   if (low.length) alerts.push(['warn', '▼', `<b>Low weekly volume:</b> ${low.map((s) => `${esc(s.label)} (${fmt(s.sets, 1)})`).join(', ')}. Target is ${A.WEEKLY_TARGET.min}–${A.WEEKLY_TARGET.max} hard sets per week.`]);
   const stuck = [...v.plateaus.values()].filter((p) => p.stuck).length;
@@ -391,6 +414,7 @@ function stuckPanel(limit = 8) {
       <div class="spread"><span class="badge stuck">Stuck</span><span class="muted" style="font-size:.8rem">Best ${metricValue(h.metric, p.best)}</span></div>
       <h3>${esc(h.title)}${gymBadge(h)}</h3>
       <span>${esc(p.fix.text)}</span>
+      ${v.targets.get(key) ? `<span class="muted" style="font-size:.85rem">Next: <b class="num" style="color:var(--text)">${esc(v.targets.get(key).text)}</b></span>` : ''}
     </a>`;
   });
   return `<section class="panel span-12">
@@ -456,13 +480,13 @@ function prList(prs, limit) {
 }
 
 function viewHome() {
-  if (!state.workouts.length) return emptyState() + `<div class="grid">${questsMini()}<section class="panel span-6"><h2>System messages</h2>${coachList(state.coach)}</section></div>`;
+  if (!state.workouts.length) return emptyState() + `<div class="grid">${questsMini()}<section class="panel span-6"><h2>System messages</h2>${coachGroups(state.coach)}</section></div>`;
   const v = state.view;
   const prs = state.gym === 'all' ? v.prs : v.prs.filter((p) => v.visible.some((h) => h.key === p.key));
   return `<div class="page-head"><div><h1>STATUS WINDOW</h1><p>${state.gym === 'all' ? 'All gyms' : 'Gym @' + esc(state.gym)}</p></div>${gymFilter()}</div>
   <div class="grid view-enter">
     ${hunterPanel()}
-    <section class="panel span-7"><div class="spread"><h2 class="panel-title">System messages</h2><span class="muted">${state.coach.length ? `${state.coach.length} total` : ''}</span></div>${coachList(state.coach, 5)}</section>
+    <section class="panel span-7"><div class="spread"><h2 class="panel-title">System messages</h2><span class="muted">${state.coach.length ? `${state.coach.length} total` : ''}</span></div>${coachGroups(state.coach, { perGroup: 3 })}</section>
     ${alertsPanel()}
     ${questsMini().replace('span-6', 'span-5')}
     ${bossPanel()}
@@ -485,7 +509,8 @@ function viewExercises() {
       const r = A.rankForHistory(h, settings.bodyweight);
       const p = v.plateaus.get(h.key) || {};
       const boss = v.bosses.find((b) => b.key === h.key);
-      return { h, r, p, boss, last: h.sessions[h.sessions.length - 1].date, name: A.displayName(h).toLowerCase(), sessions: h.sessions.length, best: h.metric === 'e1rm' ? h.best : -1, rank: r ? r.index : -1 };
+      const t = A.resolveTarget(h, state.coach, v.targets.get(h.key));
+      return { h, r, p, t, boss, last: h.sessions[h.sessions.length - 1].date, name: A.displayName(h).toLowerCase(), sessions: h.sessions.length, best: h.metric === 'e1rm' ? h.best : -1, rank: r ? r.index : -1 };
     });
   const { col, dir } = state.exSort;
   rows.sort((a, b) => (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * dir);
@@ -493,14 +518,15 @@ function viewExercises() {
   return `<div class="page-head"><div><h1>EXERCISES</h1><p>${rows.length} exercises · machines, cables and Smith are tracked per gym</p></div>
     <div class="row">${gymFilter()}<input type="search" id="exq" placeholder="Search…" value="${esc(state.exQuery)}" aria-label="Search exercises"></div></div>
   <section class="panel"><div class="table-wrap"><table>
-    <thead><tr>${th('name', 'Exercise')}${th('rank', 'Rank')}${th('best', 'Best e1RM', 'n')}${th('sessions', 'Sessions', 'n')}${th('last', 'Last', 'n')}<th>Status</th></tr></thead>
-    <tbody>${rows.map(({ h, r, p, boss, last }) => `<tr class="click" data-href="${exLink(h.key)}">
+    <thead><tr>${th('name', 'Exercise')}${th('rank', 'Rank')}${th('best', 'Best e1RM', 'n')}${th('sessions', 'Sessions', 'n')}${th('last', 'Last', 'n')}<th>Status</th><th>Next session</th></tr></thead>
+    <tbody>${rows.map(({ h, r, t, boss, last }) => `<tr class="click" data-href="${exLink(h.key)}">
       <td><a href="${exLink(h.key)}">${esc(h.title)}</a>${gymBadge(h)}</td>
       <td>${r ? rankBadge(r.rank) : '<span class="dim">–</span>'}</td>
       <td class="n">${metricValue(h.metric, h.best)}</td>
       <td class="n">${h.sessions.length}</td>
       <td class="n">${esc(shortDate(last))}</td>
-      <td>${p.stuck ? '<span class="badge stuck">Stuck</span> ' : ''}${boss ? '<span class="badge boss">Boss</span>' : ''}</td>
+      <td>${kindBadge(t.kind)}${boss ? ' <span class="badge boss">Boss</span>' : ''}</td>
+      <td class="num" style="white-space:nowrap">${esc(t.text)}${t.source === 'coach' ? ' <span class="dim" title="From coach.json">★</span>' : ''}</td>
     </tr>`).join('')}</tbody></table></div></section>`;
 }
 
@@ -514,16 +540,21 @@ function viewExercise(key) {
   const boss = p.stuck ? null : A.predictBoss(h);
   const prs = state.full.prs.filter((x) => x.key === key);
   const coach = A.coachFor(state.coach, h);
+  const target = A.resolveTarget(h, state.coach, A.nextTarget(h, { plateau: p }));
   const notes = h.sessions.filter((s) => s.notes && s.notes.trim()).reverse();
   const muscles = A.musclesFor(h.title, overrides);
   const last = h.sessions[h.sessions.length - 1];
   const otherGyms = h.gymSpecific ? [...state.full.histories.values()].filter((x) => x.title === h.title && x.key !== h.key) : [];
 
-  const status = p.stuck
-    ? `<section class="panel danger span-6"><h2>Status: <span class="badge stuck">Stuck</span></h2><p>No new best in the last 3 sessions (best ${metricValue(h.metric, p.best)}).</p><p><b>Fix:</b> ${esc(p.fix.text)}</p></section>`
-    : boss
-      ? `<section class="panel boss span-6"><h2>Status: <span class="badge boss">Boss fight</span></h2><p>Your trend predicts <b>${metricValue(h.metric, boss.predicted)}</b> next session. Current record: ${metricValue(h.metric, boss.best)}.</p><p>Attack with <b class="num" style="color:var(--boss)">${esc(boss.target.text)}</b></p></section>`
-      : `<section class="panel span-6"><h2>Status</h2><p>${h.sessions.length < 4 ? 'Building history. The plateau detector needs 4+ sessions.' : 'Progressing. No plateau detected.'}</p></section>`;
+  const status = `<section class="panel span-6 target-panel t-${esc(target.kind)}">
+      <div class="spread"><h2 class="panel-title">Next session target</h2>${kindBadge(target.kind)}</div>
+      <div class="target-big num">${esc(target.text)}</div>
+      ${target.sets && h.metric !== 'duration' ? `<div class="muted">${target.sets} working set${target.sets > 1 ? 's' : ''} · rep range ${A.REP_RANGE.min}–${A.REP_RANGE.max}</div>` : ''}
+      <p>${esc(target.reason)}</p>
+      ${target.source === 'coach' ? `<p class="muted" style="font-size:.9rem">★ From your coach. The System suggests <b>${esc(target.system.text)}</b>.</p>` : `<p class="muted" style="font-size:.9rem">Last session: ${esc(target.last)}</p>`}
+      ${p.stuck ? `<p><span class="badge stuck">Stuck</span> No new best in the last 3 sessions (best ${metricValue(h.metric, p.best)}).</p>` : ''}
+      ${boss ? `<p><span class="badge boss">Boss</span> Trend predicts <b>${metricValue(h.metric, boss.predicted)}</b>. Record attempt: <b class="num" style="color:var(--boss)">${esc(boss.target.text)}</b></p>` : ''}
+    </section>`;
 
   const rankBlock = r
     ? `<div class="row" style="flex-wrap:nowrap">${rankBadge(r.rank, true)}<div><div class="title muted">${esc(r.standard.name)} standard</div>
@@ -548,7 +579,7 @@ function viewExercise(key) {
     <section class="panel span-12"><div class="spread"><h2 class="panel-title">${h.metric === 'e1rm' ? 'Estimated 1RM (Epley)' : h.metric === 'reps' ? 'Best reps' : 'Best duration'} over time</h2>
       <span class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Session best</span><span><i style="background:var(--gold);border-radius:50%;width:8px"></i>PR</span></span></div>
       <div class="chart" id="chart" data-key="${esc(key)}"></div></section>
-    ${coach.length ? `<section class="panel span-6"><h2>System messages</h2>${coachList(coach, 20, false)}</section>` : ''}
+    ${coach.length ? `<section class="panel span-6"><h2>System messages</h2>${coachGroups(coach, { perGroup: 5, showExercise: false })}</section>` : ''}
     <section class="panel ${coach.length ? 'span-6' : 'span-12'}"><h2>Your notes</h2>${notes.length
       ? `<ul class="list">${notes.map((s) => `<li class="msg"><time>${esc(shortDate(s.date))}</time><p>${esc(s.notes)}</p></li>`).join('')}</ul>`
       : '<p class="empty">No Hevy notes for this exercise.</p>'}</section>
@@ -683,11 +714,14 @@ function viewStats() {
 
 function repRangeBlock(rr) {
   if (!rr.total) return '<p class="empty">No sets in the last 4 weeks.</p>';
-  const items = [['Under 6', rr.buckets.under6], ['6–12', rr.buckets.r6to12], ['13–20', rr.buckets.r13to20], ['Over 20', rr.buckets.over20]];
-  return `<div class="scan" style="grid-template-columns:80px 1fr 80px">${items.map(([l, n], i) => `<span>${l}</span>
-    <div class="track"><div class="fill ${i === 0 && rr.warn ? 'low' : ''}" style="width:${(n / rr.total) * 100}%"></div></div>
+  const { min, max } = A.REP_RANGE;
+  const items = [[`Under ${min}`, rr.buckets.under, 'low'], [`${min}–${max} ✓`, rr.buckets.inRange, ''], [`${max + 1}–15`, rr.buckets.over, 'low'], ['Over 15', rr.buckets.wayOver, 'low']];
+  return `<div class="scan" style="grid-template-columns:80px 1fr 90px">${items.map(([l, n, cls]) => `<span>${l}</span>
+    <div class="track"><div class="fill ${cls}" style="width:${(n / rr.total) * 100}%"></div></div>
     <span class="val">${n} <span class="muted">(${Math.round((n / rr.total) * 100)}%)</span></span>`).join('')}</div>
-    <p class="${rr.warn ? '' : 'muted'}">${rr.warn ? '<span class="badge low">Warning</span> Most of your sets are under 6 reps. For muscle size, bias toward 6–15 reps.' : 'Good: most sets are in a hypertrophy-friendly range.'}</p>`;
+    <p class="${rr.warn ? '' : 'muted'}">${rr.warn
+      ? `<span class="badge low">Warning</span> Only ${Math.round(rr.inShare * 100)}% of sets are in your ${min}–${max} target. ${rr.direction === 'low' ? 'Too heavy: go one step lighter.' : 'Too light: go one step heavier.'}`
+      : `${Math.round(rr.inShare * 100)}% of sets are in your ${min}–${max} target range. Drop sets are not counted.`}</p>`;
 }
 
 /* ---------------- Quests ---------------- */
@@ -715,6 +749,44 @@ function viewQuests() {
         <div class="row"><button type="button" class="btn" data-action="quest-add">+ Add quest</button><button type="submit" class="btn">Save</button>
         <button type="button" class="btn ghost" data-action="quest-defaults">Restore defaults</button></div>
       </form></section>
+  </div>`;
+}
+
+/* ---------------- Today's plan ---------------- */
+
+function viewPlan() {
+  if (!state.workouts.length) return emptyState();
+  const days = A.planDays(state.view.workouts.length ? state.view.workouts : state.full.all);
+  if (!state.planDay || !days.some((d) => d.title === state.planDay)) state.planDay = A.suggestDay(days);
+  const plan = A.buildPlan(state.planDay, state.view.workouts.length ? state.view.workouts : state.full.all, state.full.histories, state.coach);
+  const suggested = A.suggestDay(days);
+  const options = days.map((d) => `<option value="${esc(d.title)}" ${d.title === state.planDay ? 'selected' : ''}>${esc(d.title)} · ${esc(shortDate(d.last))} (${d.count}×)${d.title === suggested ? ' · next up' : ''}</option>`).join('');
+  const items = plan.items.map((it, i) => {
+    const h = it.history;
+    const t = it.target;
+    const coachLine = it.coach.filter((m) => m.type !== 'add' && !(t.source === 'coach' && m.message === t.reason)).slice(0, 1).map((m) => `<p class="muted" style="font-size:.9rem;margin:4px 0 0"><span class="badge type t-${m.type}">${esc(A.COACH_LABELS[m.type])}</span> ${esc(m.message)}</p>`).join('');
+    return `<li class="plan-item t-${esc(t.kind)}">
+      <span class="plan-n num">${i + 1}</span>
+      <div class="plan-body">
+        <div class="spread"><a href="${exLink(h.key)}"><b>${esc(h.title)}</b></a>${gymBadge(h)}</div>
+        <div class="muted" style="font-size:.9rem">Last: ${esc(t.last)} · ${esc(shortDate(h.sessions[h.sessions.length - 1].date))}</div>
+        <div style="font-size:.95rem">${esc(t.reason)}</div>${coachLine}
+      </div>
+      <div class="plan-target">${kindBadge(t.kind)}<div class="num target-mid">${esc(t.text)}</div>${t.sets ? `<div class="muted" style="font-size:.85rem">${t.sets} set${t.sets > 1 ? 's' : ''}${t.source === 'coach' ? ' · ★ coach' : ''}</div>` : ''}</div>
+    </li>`;
+  }).join('');
+  const adds = plan.adds.map((m) => `<li class="plan-item t-add"><span class="plan-n num">+</span>
+      <div class="plan-body"><b>${esc(m.exercise || 'New exercise')}</b><div style="font-size:.95rem">${esc(m.message)}</div>
+      <div class="muted" style="font-size:.85rem">${m.date ? esc(shortDate(m.date)) : ''}</div></div>
+      <div class="plan-target">${kindBadge('add')}${m.next ? `<div class="num target-mid">${esc(m.next)}</div>` : ''}</div></li>`).join('');
+  return `<div class="page-head"><div><h1>TODAY'S PLAN</h1><p>Targets use your ${A.REP_RANGE.min}–${A.REP_RANGE.max} rep range: add reps at the same weight, and once all sets hit ${A.REP_RANGE.max}, go one step up.</p></div>
+    <label class="field">Training day<select id="plan-day" class="select">${options}</select></label></div>
+  <div class="grid view-enter">
+    <section class="panel span-12"><div class="spread"><h2 class="panel-title">${esc(state.planDay || '')}</h2>
+      <span class="muted">${plan.items.length} exercises · from your last “${esc(state.planDay || '')}” on ${esc(fmtDate(plan.day && plan.day.last))}</span></div>
+      ${items ? `<ol class="list plan">${items}</ol>` : '<p class="empty">No exercises for this day.</p>'}</section>
+    <section class="panel span-12"><div class="spread"><h2 class="panel-title">Suggested additions</h2><span class="muted">“add” messages from your coach</span></div>
+      ${adds ? `<ul class="list plan">${adds}</ul>` : '<p class="empty">No new exercises suggested. Your coach can add some with type “add” in data/coach.json.</p>'}</section>
   </div>`;
 }
 
@@ -807,7 +879,8 @@ function viewSettings() {
       <li><b>XP</b> = total volume (kg × reps of all non-warmup sets) + quest XP. Level n needs ${fmt(A.XP_PER_LEVEL_BASE)} × (n−1)² XP.</li>
       <li><b>Est. 1RM</b> uses Epley: weight × (1 + reps / 30). Warmup sets are ignored everywhere.</li>
       <li><b>Ranks</b> compare your best est. 1RM to your bodyweight. Machine, cable and Smith exercises are ranked per gym.</li>
-      <li><b>Stuck</b> = no new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks).</li>
+      <li><b>Rep range</b> = ${A.REP_RANGE.min}–${A.REP_RANGE.max} reps for every exercise. <b>Next session target</b>: same weight with one more rep until every set hits ${A.REP_RANGE.max}, then one weight step up for ${A.REP_RANGE.min}–${A.REP_RANGE.min + 1} reps.</li>
+      <li><b>Stuck</b> = no new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks). The fix is always one small step down (about 5–10%, preferring a weight you have used before), then build back up.</li>
       <li><b>Boss</b> = a linear trend over your last 6 sessions predicts a new record next session.</li>
       <li><b>Streak</b> = consecutive weeks (Mon–Sun) with 3+ sessions. <b>Deload</b> warning after 6 weeks without any record.</li>
     </ul></section>
@@ -835,7 +908,7 @@ let lastRoute = '';
 function render() {
   const r = route();
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === (r.name === 'exercise' ? 'exercises' : r.name)));
-  const views = { home: viewHome, exercises: viewExercises, exercise: () => viewExercise(r.arg), stats: viewStats, quests: viewQuests, prs: viewPRs, report: viewReport, settings: viewSettings };
+  const views = { home: viewHome, plan: viewPlan, exercises: viewExercises, exercise: () => viewExercise(r.arg), stats: viewStats, quests: viewQuests, prs: viewPRs, report: viewReport, settings: viewSettings };
   const fn = views[r.name] || viewHome;
   const main = $('#view');
   $('#tooltip').hidden = true;
@@ -850,7 +923,7 @@ function render() {
   if (keepScroll) main.querySelectorAll('.view-enter').forEach((x) => x.classList.remove('view-enter'));
   if (active === 'exq') { const q = $('#exq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   lastRoute = key;
-  const titles = { home: 'Status', exercises: 'Exercises', stats: 'Stats', quests: 'Quests', prs: 'Records', report: 'Weekly report', settings: 'Settings' };
+  const titles = { home: 'Status', plan: "Today's plan", exercises: 'Exercises', stats: 'Stats', quests: 'Quests', prs: 'Records', report: 'Weekly report', settings: 'Settings' };
   document.title = r.name === 'exercise' && r.arg ? `${r.arg} · ARISE` : `${titles[r.name] || 'Status'} · ARISE`;
   renderSync();
   drawChart();
@@ -949,6 +1022,7 @@ document.addEventListener('toggle', (ev) => {
 
 document.addEventListener('change', (ev) => {
   const t = ev.target;
+  if (t.id === 'plan-day') { state.planDay = t.value; render(); return; }
   if (t.matches('[data-action="quest"]')) toggleQuest(t.dataset.id);
 });
 

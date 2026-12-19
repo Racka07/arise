@@ -11,6 +11,8 @@ export const DEFAULT_BODYWEIGHT = 90;
 export const RANKS = ['E', 'D', 'C', 'B', 'A', 'S'];
 export const STATS = ['CHEST', 'SHOULDERS', 'BACK', 'ARMS', 'LEGS', 'CORE'];
 export const WEEKLY_TARGET = { min: 10, max: 20 };
+/** Target rep range for every exercise (double progression: build reps 5→9, then add weight). */
+export const REP_RANGE = { min: 5, max: 9 };
 export const DAY_MS = 86400000;
 
 export const MUSCLES = {
@@ -310,27 +312,6 @@ export function findPRs(histories) {
 /* Plateaus                                                            */
 /* ------------------------------------------------------------------ */
 
-const VARIATIONS = [
-  [/incline/, 'flat or decline press, or switch barbell ↔ dumbbell'],
-  [/bench|chest press/, 'incline dumbbell press or weighted dips'],
-  [/overhead|shoulder press|military/, 'seated dumbbell press or landmine press'],
-  [/squat|leg press/, 'front squat, hack squat or Bulgarian split squat'],
-  [/romanian|rdl|stiff/, 'Romanian deadlift ↔ seated leg curl, or good mornings'],
-  [/deadlift/, 'deficit deadlift, trap-bar deadlift or block pulls'],
-  [/pulldown|pull.?up|chin/, 'switch grip (neutral / wide / underhand) or single-arm pulldown'],
-  [/row/, 'chest-supported row or single-arm cable row'],
-  [/lateral|side raise/, 'cable lateral raise or lean-away lateral raise'],
-  [/curl/, 'incline dumbbell curl or preacher curl'],
-  [/tricep|pushdown|extension|skull/, 'overhead cable extension or close-grip press'],
-  [/fly|pec/, 'cable crossover from a different height'],
-];
-
-function variationFor(title) {
-  const t = title.toLowerCase();
-  const hit = VARIATIONS.find(([re]) => re.test(t));
-  return hit ? hit[1] : 'a different grip, angle or piece of equipment';
-}
-
 /**
  * "STUCK" when none of the last 3 sessions set a new best.
  * Needs at least 4 sessions (3 + something to beat).
@@ -347,22 +328,125 @@ export function detectPlateau(history, { now = new Date(), staleDays = 42 } = {}
   return { stuck: true, best: before, recentBest, fix: suggestFix(history, recent) };
 }
 
+/* ------------------------------------------------------------------ */
+/* Weight steps & next-session targets                                 */
+/* ------------------------------------------------------------------ */
+
+const STEP_OPTIONS = {
+  barbell: [2.5, 5, 10],
+  smith: [2.5, 5, 10],
+  dumbbell: [2.5],
+  kettlebell: [4, 8],
+  bodyweight: [2.5, 5], // plates added on weighted dips / pull-ups
+  machine: [1, 2.5, 5, 10],
+  cable: [1, 2.5, 5, 10],
+  other: [1, 2.5, 5, 10],
+};
+
+const r2 = (v) => Math.round(v * 100) / 100;
+
+/**
+ * One weight step for this load: the biggest usual increment that is at most
+ * ~10% of the weight (120 kg → 10, 60 kg → 5, 25 kg dumbbell → 2.5).
+ */
+export function weightStep(weight, equipment = 'other') {
+  let opts = STEP_OPTIONS[equipment] || STEP_OPTIONS.other;
+  if (equipment === 'dumbbell') {
+    // Racks run in 2.5 kg steps, or 2 kg / 1 kg for sets like 12, 14 or 9 kg.
+    if (weight < 10) opts = [1, 2];
+    else if (Math.abs(weight / 2.5 - Math.round(weight / 2.5)) > 1e-9) opts = Number.isInteger(weight) && weight % 2 === 0 ? [2] : [1];
+  }
+  const fit = opts.filter((st) => st <= weight * 0.1 + 1e-9);
+  return fit.length ? Math.max(...fit) : Math.min(...opts);
+}
+/**
+ * One step down / up. When `used` (weights you have logged on this exercise) holds a
+ * weight close by, that is preferred: it is a weight your gym actually has.
+ */
+export function stepDown(weight, equipment, used = []) {
+  const maxDrop = equipment === 'dumbbell' ? 0.2 : 0.125;
+  const near = used.filter((w) => w > 0 && w < weight && (weight - w) / weight >= 0.03 && (weight - w) / weight <= maxDrop);
+  if (near.length) return Math.max(...near);
+  return Math.max(0, r2(weight - weightStep(weight, equipment)));
+}
+export function stepUp(weight, equipment, used = []) {
+  const maxJump = equipment === 'dumbbell' ? 0.2 : 0.125;
+  const near = used.filter((w) => w > weight && (w - weight) / weight >= 0.03 && (w - weight) / weight <= maxJump);
+  if (near.length) return Math.min(...near);
+  return r2(weight + weightStep(weight, equipment));
+}
+
+/** Weights logged in working sets of an exercise (for realistic steps). */
+export function usedWeights(history) {
+  return [...new Set(history.sessions.flatMap((s) => s.sets.map((x) => num(x.weight_kg))).filter((w) => w > 0))];
+}
+
+/** Stuck fix: always one small step down, then work back up through the rep range. */
 export function suggestFix(history, recent) {
-  const sets = recent.flatMap((s) => s.sets);
-  const reps = sets.map((s) => num(s.reps)).filter((r) => r > 0);
-  const avgReps = reps.length ? reps.reduce((a, b) => a + b, 0) / reps.length : 0;
-  const avgSets = sets.length / recent.length;
-  const topWeight = Math.max(0, ...recent.map((s) => num(s.bestSet && s.bestSet.weight_kg)));
-  if (history.metric === 'e1rm' && avgReps < 8 && topWeight > 0) {
-    const step = history.equipment === 'barbell' || history.equipment === 'smith' ? 2.5 : 1;
-    const w = roundTo(topWeight * 0.9, step);
-    return { kind: 'drop', text: `Drop 10% to ${w} kg and work in the 8–12 rep range.`, weight: w };
+  const last = recent[recent.length - 1];
+  const sets = last.sets.filter((x) => x.type !== 'dropset');
+  const top = Math.max(0, ...(sets.length ? sets : last.sets).map((x) => num(x.weight_kg)));
+  if (history.metric === 'e1rm' && top > 0) {
+    const w = stepDown(top, history.equipment, usedWeights(history));
+    return { kind: 'drop', weight: w, text: `Drop one step to ${w} kg (from ${r2(top)} kg) and build back up from ${REP_RANGE.max - 1}–${REP_RANGE.max} reps.` };
   }
-  if (avgSets < 3) {
-    const n = Math.round(avgSets);
-    return { kind: 'set', text: `Add a set: go from ${n} to ${n + 1} working sets.` };
+  return { kind: 'tempo', text: 'Slow the lowering phase to 3 seconds and add one rep per set.' };
+}
+
+const fmtW = (w) => String(r2(w));
+
+/**
+ * Per-exercise next-session target using double progression in REP_RANGE.
+ * kind: 'up' (all sets hit the top of the range → next weight for 5–6),
+ *       'stuck' (plateau → one step down), 'fix' (below range → one step down),
+ *       'progress' (same weight, add a rep), 'note' (coming back after a break).
+ * Returns { kind, weight, reps, sets, text, reason, last }.
+ */
+export function nextTarget(history, { now = new Date(), plateau = null } = {}) {
+  const { min, max } = REP_RANGE;
+  const ss = history.sessions;
+  const last = ss[ss.length - 1];
+  const p = plateau || detectPlateau(history, { now });
+  const main = last.sets.filter((x) => x.type !== 'dropset');
+  const sets = main.length ? main : last.sets;
+  const n = sets.length;
+  const daysSince = (now - last.date) / DAY_MS;
+
+  if (history.metric === 'e1rm') {
+    const top = Math.max(...sets.map((x) => num(x.weight_kg)));
+    const reps = sets.filter((x) => num(x.weight_kg) === top).map((x) => num(x.reps));
+    const minR = Math.min(...reps);
+    const eq = history.equipment;
+    const used = usedWeights(history);
+    const lastTxt = `${fmtW(top)} kg × ${reps.join(', ')}`;
+    const make = (kind, weight, r, reason) => ({ kind, weight, reps: String(r), sets: n, text: `${fmtW(weight)} kg × ${r}`, reason, last: lastTxt });
+    if (daysSince > 42) {
+      const w = stepDown(top, eq, used);
+      return make('note', w, `${min + 2}–${max - 1}`, `Last done ${Math.round(daysSince)} days ago (${lastTxt}). Ease back in one step lighter.`);
+    }
+    if (reps.length && reps.every((r) => r >= max)) {
+      const w = stepUp(top, eq, used);
+      return make('up', w, `${min}–${min + 1}`, `All sets hit ${max}+ reps at ${fmtW(top)} kg. Move up one step and start again at ${min}–${min + 1} reps.`);
+    }
+    if (p.stuck) {
+      const w = stepDown(top, eq, used);
+      return make('stuck', w, `${max - 1}–${max}`, `No new best in 3 sessions. Drop one step and build back up. Beat your old reps, then return to ${fmtW(top)} kg.`);
+    }
+    if (minR < min) {
+      const w = stepDown(top, eq, used);
+      return make('fix', w, `${min}–${min + 2}`, `Last time ${lastTxt}: below ${min} reps. One step lighter keeps every set in ${min}–${max}.`);
+    }
+    const t = Math.min(max, minR + 1);
+    return make('progress', top, t, `Last: ${lastTxt}. Get ${t} reps on every set. At ${max} on all sets, the weight goes up.`);
   }
-  return { kind: 'swap', text: `Swap to a variation for 4–6 weeks: ${variationFor(history.title)}.` };
+  if (history.metric === 'reps') {
+    const best = Math.max(...sets.map((x) => num(x.reps)));
+    const lastTxt = `${sets.map((x) => num(x.reps)).join(', ')} reps`;
+    if (p.stuck) return { kind: 'stuck', weight: 0, reps: String(best), sets: n + 1, text: `${n + 1} sets × ${best}`, reason: `Reps stalled at ${best}. Add a set and slow the lowering phase to 3 s.`, last: lastTxt };
+    return { kind: 'progress', weight: 0, reps: String(best + 1), sets: n, text: `BW × ${best + 1}`, reason: `Last: ${lastTxt}. Beat your best set by one rep.`, last: lastTxt };
+  }
+  const best = Math.max(0, ...sets.map((x) => num(x.duration_seconds)));
+  return { kind: 'progress', weight: 0, reps: '', sets: n, text: `${best + 5} s`, reason: `Last best ${best} s. Add 5 seconds.`, last: `${best} s` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -403,7 +487,7 @@ export function predictBoss(history, { now = new Date(), window = 6, activeDays 
 
   let target;
   if (history.metric === 'e1rm') {
-    const reps = Math.min(15, Math.max(3, num(last.bestSet && last.bestSet.reps) || 5));
+    const reps = Math.min(REP_RANGE.max, Math.max(REP_RANGE.min, num(last.bestSet && last.bestSet.reps) || REP_RANGE.min));
     const step = history.equipment === 'barbell' || history.equipment === 'smith' ? 2.5 : 1;
     let w = roundUpTo(best / (1 + reps / 30), step);
     if (epley1RM(w, reps) <= best + 1e-9) w += step;
@@ -663,27 +747,34 @@ export function computeStats(workouts, overrides = {}, now = new Date()) {
 /* Rep range                                                           */
 /* ------------------------------------------------------------------ */
 
-/** Rep distribution over the last `days`. Warns when most sets are under 6 reps. */
+/**
+ * Rep distribution over the last `days` vs REP_RANGE (5–9).
+ * Warns when fewer than half of the sets land inside the range.
+ */
 export function repRangeCheck(workouts, { now = new Date(), days = 28 } = {}) {
+  const { min, max } = REP_RANGE;
   const from = new Date(now.getTime() - days * DAY_MS);
-  const buckets = { under6: 0, r6to12: 0, r13to20: 0, over20: 0 };
+  const buckets = { under: 0, inRange: 0, over: 0, wayOver: 0 };
   let total = 0;
   for (const w of workouts) {
     if (w.start < from || w.start > now) continue;
     for (const e of w.exercises) {
       for (const s of workingSets(e.sets)) {
+        if (s.type === 'dropset') continue; // drop sets run past the range by design
         const r = num(s.reps);
         if (r <= 0) continue;
         total++;
-        if (r < 6) buckets.under6++;
-        else if (r <= 12) buckets.r6to12++;
-        else if (r <= 20) buckets.r13to20++;
-        else buckets.over20++;
+        if (r < min) buckets.under++;
+        else if (r <= max) buckets.inRange++;
+        else if (r <= 15) buckets.over++;
+        else buckets.wayOver++;
       }
     }
   }
-  const lowShare = total ? buckets.under6 / total : 0;
-  return { total, buckets, lowShare, warn: total >= 10 && lowShare > 0.5 };
+  const inShare = total ? buckets.inRange / total : 0;
+  const lowShare = total ? buckets.under / total : 0;
+  const highShare = total ? (buckets.over + buckets.wayOver) / total : 0;
+  return { total, buckets, inShare, lowShare, highShare, direction: lowShare > highShare ? 'low' : 'high', warn: total >= 10 && inShare < 0.5 };
 }
 
 /* ------------------------------------------------------------------ */
@@ -768,19 +859,119 @@ export function weeklyReport(workouts, prs, overrides = {}, weekStartDate = week
 /* Coach messages                                                      */
 /* ------------------------------------------------------------------ */
 
+export const COACH_TYPES = ['stuck', 'fix', 'swap', 'up', 'progress', 'add', 'note'];
+export const COACH_LABELS = {
+  stuck: 'Stuck', fix: 'Fix', swap: 'Swap', up: 'Level up', progress: 'Progress', add: 'New exercise', note: 'Note',
+};
+
+/** Date-only strings ("2026-12-18") are local dates, not UTC midnight. */
+function parseDate(v) {
+  if (!v) return null;
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v);
+  return isNaN(d) ? null : d;
+}
+
+/** coach.json entries: {date, type, exercise, message, next}. Unknown/missing type → "note". */
 export function normalizeCoach(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((m) => m && m.message)
-    .map((m) => ({ date: m.date ? new Date(m.date) : null, exercise: m.exercise ? String(m.exercise) : null, message: String(m.message) }))
+    .map((m) => {
+      const type = String(m.type || 'note').toLowerCase().trim();
+      return {
+        date: parseDate(m.date),
+        type: COACH_TYPES.includes(type) ? type : 'note',
+        exercise: m.exercise ? String(m.exercise).trim() : null,
+        message: String(m.message),
+        next: m.next != null && String(m.next).trim() ? String(m.next).trim() : null,
+      };
+    })
     .sort((a, b) => (b.date || 0) - (a.date || 0));
+}
+
+/** Messages grouped by type in a fixed order; each group newest first. */
+export function groupCoach(messages) {
+  return COACH_TYPES
+    .map((type) => ({ type, label: COACH_LABELS[type], messages: messages.filter((m) => m.type === type) }))
+    .filter((g) => g.messages.length);
 }
 
 /** Messages addressed to an exercise (matches title, case-insensitive; gym suffix ignored). */
 export function coachFor(messages, history) {
   const t = history.title.toLowerCase();
   const k = history.key.toLowerCase();
-  return messages.filter((m) => m.exercise && [t, k].includes(m.exercise.toLowerCase().trim()));
+  return messages.filter((m) => m.exercise && [t, k].includes(m.exercise.toLowerCase()));
+}
+
+/**
+ * The target to show for the next session. A coach "next" wins when it was written
+ * on or after the exercise's last session; otherwise the System's own target is used.
+ */
+export function resolveTarget(history, messages, systemTarget) {
+  const lastDay = dateKey(history.sessions[history.sessions.length - 1].date);
+  const c = coachFor(messages, history).find((m) => m.next && (!m.date || dateKey(m.date) >= lastDay));
+  if (c) return { ...systemTarget, text: c.next, kind: c.type === 'note' || c.type === 'add' ? systemTarget.kind : c.type, reason: c.message, source: 'coach', system: systemTarget };
+  return { ...systemTarget, source: 'system' };
+}
+
+/* ------------------------------------------------------------------ */
+/* Today's plan                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Training days = distinct workout titles, most recently done first. */
+export function planDays(workouts) {
+  const map = new Map();
+  for (const w of workouts) {
+    const k = w.title.trim();
+    const d = map.get(k) || { title: k, count: 0, last: null, workout: null };
+    d.count++;
+    if (!d.last || w.start >= d.last) { d.last = w.start; d.workout = w; }
+    map.set(k, d);
+  }
+  return [...map.values()].sort((a, b) => b.last - a.last);
+}
+
+/** Next day in the rotation: of the days trained in the last 4 weeks, the one done longest ago. */
+export const GENERIC_DAY_RE = /^(early |late )?(morning|afternoon|evening|night|lunch|midday) workout/i;
+
+export function suggestDay(days, now = new Date()) {
+  if (!days.length) return null;
+  // Hevy's automatic names ("Morning workout") are not real training days.
+  const recent = days.filter((d) => (now - d.last) / DAY_MS <= 28 && d.count >= 2 && !GENERIC_DAY_RE.test(d.title));
+  const pool = recent.length ? recent : days;
+  return pool.reduce((a, b) => (b.last < a.last ? b : a)).title;
+}
+
+/**
+ * Plan for one training day: the exercises of its last workout, in order, each
+ * with a next-session target; plus coach "add" suggestions.
+ */
+export function buildPlan(dayTitle, workouts, histories, messages = [], now = new Date()) {
+  const day = planDays(workouts).find((d) => d.title === dayTitle);
+  const items = [];
+  if (day) {
+    const seen = new Set();
+    for (const e of day.workout.exercises) {
+      if (seen.has(e.key)) continue;
+      seen.add(e.key);
+      const h = histories.get(e.key);
+      if (!h) continue;
+      const plateau = detectPlateau(h, { now });
+      const target = resolveTarget(h, messages, nextTarget(h, { now, plateau }));
+      items.push({ key: h.key, title: h.title, history: h, plateau, target, coach: coachFor(messages, h) });
+    }
+  }
+  const adds = [];
+  const addSeen = new Set();
+  for (const m of messages) {
+    if (m.type !== 'add') continue;
+    const k = (m.exercise || m.message).toLowerCase();
+    if (addSeen.has(k)) continue;
+    addSeen.add(k);
+    adds.push(m);
+  }
+  return { day, items, adds };
 }
 
 /* ------------------------------------------------------------------ */
@@ -797,10 +988,12 @@ export function analyze(rawWorkouts, { bodyweight = DEFAULT_BODYWEIGHT, override
   const keysAtGym = new Set(workouts.flatMap((w) => w.exercises.map((e) => e.key)));
   const visible = [...histories.values()].filter((h) => gym === 'all' || keysAtGym.has(h.key));
   const plateaus = new Map();
+  const targets = new Map();
   const bosses = [];
   for (const h of visible) {
     const p = detectPlateau(h, { now });
     plateaus.set(h.key, p);
+    targets.set(h.key, nextTarget(h, { now, plateau: p }));
     if (!p.stuck) {
       const b = predictBoss(h, { now });
       if (b) bosses.push(b);
@@ -814,6 +1007,7 @@ export function analyze(rawWorkouts, { bodyweight = DEFAULT_BODYWEIGHT, override
     visible,
     prs,
     plateaus,
+    targets,
     bosses: bosses.sort((a, b) => b.predicted / b.best - a.predicted / a.best),
     volume: totalVolume(all),
     ranks: mainLiftRanks(histories, bodyweight),

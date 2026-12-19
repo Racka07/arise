@@ -103,9 +103,11 @@ test('detectPlateau: STUCK when last 3 sessions bring no new best', () => {
   const h = A.buildExerciseHistories(w).get('Bench Press (Barbell)');
   const p = A.detectPlateau(h, { now: NOW });
   assert.equal(p.stuck, true);
-  // Under 8 reps -> drop 10% and go 8–12
+  // Stuck -> one small step down, never a big drop. 95 kg was used before, so it wins over 90.
   assert.equal(p.fix.kind, 'drop');
-  assert.equal(p.fix.weight, 90);
+  assert.equal(p.fix.weight, 95);
+  const fresh = A.buildExerciseHistories(A.normalizeWorkouts(series('Bench Press (Barbell)', [100, 100, 100, 100], 5))).get('Bench Press (Barbell)');
+  assert.equal(A.detectPlateau(fresh, { now: NOW }).fix.weight, 90);
 });
 
 test('detectPlateau: not stuck with a recent best, too little data, or a stale lift', () => {
@@ -115,21 +117,6 @@ test('detectPlateau: not stuck with a recent best, too little data, or a stale l
   assert.equal(A.detectPlateau(short, { now: NOW }).stuck, false);
   const stale = A.buildExerciseHistories(A.normalizeWorkouts(series('Bench Press (Barbell)', [100, 100, 100, 100], 5))).get('Bench Press (Barbell)');
   assert.equal(A.detectPlateau(stale, { now: new Date(NOW.getTime() + 60 * A.DAY_MS) }).stuck, false);
-});
-
-test('plateau fix: add a set when reps are already high and sets are few', () => {
-  const w = A.normalizeWorkouts([0, 1, 2, 3].map((i) => workout(i, daysAgo(12 - i * 3), [ex('Lateral Raise (Dumbbell)', [set(10, 12), set(10, 12)])])));
-  const p = A.detectPlateau(A.buildExerciseHistories(w).get('Lateral Raise (Dumbbell)'), { now: NOW });
-  assert.equal(p.stuck, true);
-  assert.equal(p.fix.kind, 'set');
-  assert.match(p.fix.text, /2 to 3/);
-});
-
-test('plateau fix: swap variation when reps and sets are already high', () => {
-  const w = A.normalizeWorkouts([0, 1, 2, 3].map((i) => workout(i, daysAgo(12 - i * 3), [ex('Lateral Raise (Dumbbell)', [set(10, 12), set(10, 12), set(10, 12)])])));
-  const p = A.detectPlateau(A.buildExerciseHistories(w).get('Lateral Raise (Dumbbell)'), { now: NOW });
-  assert.equal(p.fix.kind, 'swap');
-  assert.match(p.fix.text, /cable lateral raise/);
 });
 
 // ---- bosses -------------------------------------------------------------
@@ -264,13 +251,21 @@ test('computeStats: points capped per week, level grows with weeks of hard sets'
 });
 
 // ---- rep range ----------------------------------------------------------
-test('repRangeCheck warns when most sets are under 6 reps', () => {
-  const heavy = A.normalizeWorkouts([workout(1, daysAgo(2), [ex('Squat (Barbell)', [...Array(8).fill(set(150, 3)), ...Array(4).fill(set(100, 10))])])]);
+test('repRangeCheck uses the 5–9 target range', () => {
+  const heavy = A.normalizeWorkouts([workout(1, daysAgo(2), [ex('Squat (Barbell)', [...Array(8).fill(set(150, 3)), ...Array(4).fill(set(100, 7))])])]);
   const r = A.repRangeCheck(heavy, { now: NOW });
   assert.equal(r.warn, true);
-  assert.equal(r.buckets.under6, 8);
-  const hyp = A.normalizeWorkouts([workout(1, daysAgo(2), [ex('Squat (Barbell)', Array(12).fill(set(100, 10)))])]);
-  assert.equal(A.repRangeCheck(hyp, { now: NOW }).warn, false);
+  assert.equal(r.direction, 'low');
+  assert.equal(r.buckets.under, 8);
+  assert.equal(r.buckets.inRange, 4);
+  const light = A.normalizeWorkouts([workout(1, daysAgo(2), [ex('Curl (Dumbbell)', Array(12).fill(set(10, 12)))])]);
+  const l = A.repRangeCheck(light, { now: NOW });
+  assert.equal(l.warn, true);
+  assert.equal(l.direction, 'high');
+  const good = A.normalizeWorkouts([workout(1, daysAgo(2), [ex('Squat (Barbell)', [...Array(10).fill(set(100, 7)), set(60, 15, 'dropset')])])]);
+  const g = A.repRangeCheck(good, { now: NOW });
+  assert.equal(g.warn, false);
+  assert.equal(g.total, 10); // drop sets are not judged
 });
 
 // ---- streak / deload / report -------------------------------------------
@@ -345,4 +340,128 @@ test('analyze runs end to end on an empty list', () => {
   assert.equal(r.volume, 0);
   assert.equal(r.lastSynced, null);
   assert.equal(r.ranks.overall, 'E');
+});
+
+// ---- weight steps & next-session targets -----------------------------
+test('weightStep: one small step of about 5–10%', () => {
+  assert.equal(A.stepDown(120, 'barbell'), 110);
+  assert.equal(A.stepDown(25, 'dumbbell'), 22.5);
+  assert.equal(A.stepDown(60, 'barbell'), 55);
+  assert.equal(A.stepDown(80, 'barbell'), 75);
+  assert.equal(A.stepUp(25, 'dumbbell'), 27.5);
+  assert.equal(A.stepUp(110, 'barbell'), 120);
+  assert.equal(A.stepDown(13, 'cable'), 12);
+  assert.equal(A.stepDown(8, 'dumbbell'), 7);
+  assert.equal(A.stepDown(12, 'dumbbell'), 10); // 2 kg dumbbell rack
+  assert.equal(A.stepDown(15, 'bodyweight'), 12.5); // weighted pull-up plates
+  // Logged weights win when close by: the gym really has them
+  assert.equal(A.stepDown(7.5, 'cable', [3.4, 5, 7.2, 7.5]), 7.2);
+  assert.equal(A.stepDown(12, 'dumbbell', [8, 10, 12]), 10);
+  assert.equal(A.stepUp(20, 'dumbbell', [16, 18, 20, 164]), 22.5); // outliers ignored
+  for (const [w, eq] of [[120, 'barbell'], [25, 'dumbbell'], [148, 'machine'], [44.7, 'machine'], [60, 'cable']]) {
+    const drop = (w - A.stepDown(w, eq)) / w;
+    assert.ok(drop > 0.04 && drop <= 0.1 + 1e-9, `${w} ${eq} drop ${drop}`);
+  }
+});
+
+const hist = (title, sessions) => {
+  const raw = sessions.map((sets, i) => workout('n' + i, daysAgo((sessions.length - 1 - i) * 3), [ex(title, sets)]));
+  return [...A.buildExerciseHistories(A.normalizeWorkouts(raw)).values()][0];
+};
+
+test('nextTarget: same weight, one more rep on every set', () => {
+  const h = hist('Bench Press (Barbell)', [[set(80, 6), set(80, 6)], [set(80, 7), set(80, 6), set(80, 6)]]);
+  const t = A.nextTarget(h, { now: NOW });
+  assert.equal(t.kind, 'progress');
+  assert.equal(t.weight, 80);
+  assert.equal(t.reps, '7');
+  assert.equal(t.text, '80 kg × 7');
+});
+
+test('nextTarget: 9 reps on all sets -> next weight up for 5–6', () => {
+  const h = hist('Hammer Curl (Dumbbell)', [[set(25, 8), set(25, 8)], [set(25, 9), set(25, 9), set(25, 10)]]);
+  const t = A.nextTarget(h, { now: NOW });
+  assert.equal(t.kind, 'up');
+  assert.equal(t.weight, 27.5);
+  assert.equal(t.reps, '5–6');
+});
+
+test('nextTarget: stuck -> one step down, never a big drop', () => {
+  const s5 = (w) => [set(w, 5), set(w, 5), set(w, 5)];
+  const h = hist('Squat (Barbell)', [s5(115), s5(120), s5(120), s5(120), s5(117.5)]);
+  const t = A.nextTarget(h, { now: NOW });
+  assert.equal(t.kind, 'stuck');
+  assert.equal(t.weight, 107.5); // 117.5 - 10, one step (~8.5%)
+  assert.equal(t.reps, '8–9');
+});
+
+test('nextTarget: below 5 reps -> one step lighter (fix)', () => {
+  const h = hist('Overhead Press (Barbell)', [[set(55, 5)], [set(60, 3), set(60, 3)]]);
+  const t = A.nextTarget(h, { now: NOW });
+  assert.equal(t.kind, 'fix');
+  assert.equal(t.weight, 55);
+});
+
+test('nextTarget: dropsets and the lighter back-off sets do not set the target', () => {
+  const h = hist('Chest Press (Machine)', [[set(100, 6)], [set(100, 8), set(100, 7), set(90, 9), set(60, 15, 'dropset')]]);
+  const t = A.nextTarget(h, { now: NOW });
+  assert.equal(t.weight, 100);
+  assert.equal(t.reps, '8');
+});
+
+test('nextTarget: bodyweight moves add a rep', () => {
+  const h = hist('Pull Up', [[set(null, 8)], [set(null, 9), set(null, 7)]]);
+  const t = A.nextTarget(h, { now: NOW });
+  assert.equal(t.text, 'BW × 10');
+});
+
+// ---- coach types / resolveTarget ------------------------------------------
+test('normalizeCoach keeps type and next, defaults unknown types to note', () => {
+  const m = A.normalizeCoach([
+    { date: '2026-12-18', type: 'STUCK', exercise: 'Squat (Barbell)', message: 'stalled', next: '110 kg × 8' },
+    { date: '2026-12-17', type: 'weird', message: 'hello' },
+    { date: '2026-12-16', type: 'add', exercise: 'Cable Y Raise', message: 'try this', next: '3 × 12' },
+  ]);
+  assert.deepEqual(m.map((x) => x.type), ['stuck', 'note', 'add']);
+  assert.equal(m[0].next, '110 kg × 8');
+  assert.equal(m[0].date.getDate(), 18); // local date, not shifted by timezone
+  const g = A.groupCoach(m);
+  assert.deepEqual(g.map((x) => x.type), ['stuck', 'add', 'note']);
+});
+
+test('resolveTarget prefers a fresh coach "next" over the System target', () => {
+  const h = hist('Squat (Barbell)', [[set(100, 6)], [set(100, 7)]]);
+  const sys = A.nextTarget(h, { now: NOW });
+  const lastDay = A.dateKey(h.sessions[1].date);
+  const fresh = A.normalizeCoach([{ date: lastDay, type: 'up', exercise: 'squat (barbell)', message: 'go', next: '105 kg × 5' }]);
+  const r = A.resolveTarget(h, fresh, sys);
+  assert.equal(r.source, 'coach');
+  assert.equal(r.text, '105 kg × 5');
+  assert.equal(r.kind, 'up');
+  const stale = A.normalizeCoach([{ date: '2020-01-01', type: 'up', exercise: 'Squat (Barbell)', message: 'old', next: '50 kg × 5' }]);
+  assert.equal(A.resolveTarget(h, stale, sys).source, 'system');
+});
+
+// ---- plan -----------------------------------------------------------------
+test('planDays / suggestDay / buildPlan', () => {
+  const raw = [
+    { ...workout('a1', daysAgo(9), [ex('Bench Press (Barbell)', [set(80, 6)])]), title: 'Push' },
+    { ...workout('b1', daysAgo(8), [ex('Pull Up', [set(null, 8)])]), title: 'Pull' },
+    { ...workout('a2', daysAgo(5), [ex('Bench Press (Barbell)', [set(80, 7)]), ex('Lateral Raise (Dumbbell)', [set(10, 9), set(10, 9)])]), title: 'Push' },
+    { ...workout('b2', daysAgo(3), [ex('Pull Up', [set(null, 9)])]), title: 'Pull' },
+  ];
+  const w = A.normalizeWorkouts(raw);
+  const days = A.planDays(w);
+  assert.deepEqual(days.map((d) => d.title), ['Pull', 'Push']);
+  assert.equal(A.suggestDay(days, NOW), 'Push');
+  const generic = A.planDays(A.normalizeWorkouts([
+    ...raw, { ...workout('m1', daysAgo(20), [ex('Pull Up', [set(null, 8)])]), title: 'Morning workout ☀️' },
+    { ...workout('m2', daysAgo(19), [ex('Pull Up', [set(null, 8)])]), title: 'Morning workout ☀️' }]));
+  assert.equal(A.suggestDay(generic, NOW), 'Push');
+  const coach = A.normalizeCoach([{ date: '2026-12-18', type: 'add', exercise: 'Face Pull', message: 'add rear delts', next: '3 × 12' }]);
+  const plan = A.buildPlan('Push', w, A.buildExerciseHistories(w), coach, NOW);
+  assert.deepEqual(plan.items.map((i) => i.title), ['Bench Press (Barbell)', 'Lateral Raise (Dumbbell)']);
+  assert.equal(plan.items[0].target.text, '80 kg × 8');
+  assert.equal(plan.items[1].target.kind, 'up');
+  assert.equal(plan.adds.length, 1);
 });

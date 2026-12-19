@@ -245,6 +245,41 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .muscle-chips .chip { padding: 2px 8px; font-size: 0.78rem; }
 details summary { cursor: pointer; }
 
+/* ---------- message / target types ---------- */
+.t-stuck { --tc: var(--bad); }
+.t-progress { --tc: var(--good); }
+.t-up { --tc: var(--gold); --tc2: var(--boss); }
+.t-fix, .t-swap { --tc: var(--warn); }
+.t-add { --tc: var(--blue); }
+.t-note { --tc: var(--muted); }
+.badge.type { color: var(--tc, var(--muted)); }
+.badge.type.t-up { box-shadow: 0 0 0 1px var(--boss), 0 0 10px rgba(192, 132, 252, 0.5); border-color: var(--gold); }
+.coach-groups { display: flex; flex-direction: column; gap: 14px; }
+.coach-group { border-left: 3px solid var(--tc); padding-left: 12px; }
+.t-up.coach-group { border-image: linear-gradient(180deg, var(--gold), var(--boss)) 1; }
+.coach-head { display: flex; align-items: center; gap: 8px; }
+.coach-group .list > li { padding: 8px 0; }
+.coach-group details summary { font-size: 0.85rem; padding: 4px 0; }
+.msg .next { display: block; font-size: 0.9rem; color: var(--muted); }
+.msg .next b { color: var(--tc, var(--text)); }
+.msg .ex { display: block; font-size: 0.85rem; }
+.target-panel { box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 70%, transparent), 0 0 22px color-mix(in srgb, var(--tc) 22%, transparent); }
+.target-big { font: 900 2.4rem var(--font-head); color: var(--tc); text-shadow: 0 0 18px color-mix(in srgb, var(--tc) 60%, transparent); margin: 6px 0 2px; line-height: 1.1; }
+.target-mid { font: 800 1.25rem var(--font-head); color: var(--tc); white-space: nowrap; margin-top: 4px; }
+.t-up .target-big, .t-up .target-mid { background: linear-gradient(90deg, var(--gold), var(--boss)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.plan { counter-reset: none; }
+.plan-item { display: grid; grid-template-columns: 34px 1fr auto; gap: 14px; align-items: start; border-left: 3px solid var(--tc); padding-left: 10px !important; margin-bottom: 6px; }
+.plan-n { font-size: 1.1rem; color: var(--dim); padding-top: 2px; }
+.plan-target { text-align: right; min-width: 150px; }
+select.select { background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); padding: 6px 10px; min-width: 260px; color: var(--text); }
+select.select option { background: var(--panel-solid); }
+@media (max-width: 720px) {
+  .plan-item { grid-template-columns: 24px 1fr; }
+  .plan-target { grid-column: 2; text-align: left; }
+  select.select { min-width: 0; width: 100%; }
+  .target-big { font-size: 1.9rem; }
+}
+
 /* ---------- chart ---------- */
 .chart { position: relative; width: 100%; min-height: 280px; }
 .chart svg { display: block; }

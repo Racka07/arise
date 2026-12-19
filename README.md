@@ -11,14 +11,26 @@ Plain HTML, CSS and JavaScript (ES modules). There is no build step, so GitHub P
    `{id, title, description, start_time, end_time, exercises: [{title, notes, sets: [{type, weight_kg, reps, duration_seconds}]}]}`.
    Set `type` is `warmup | normal | dropset | failure`. Warmup sets are ignored in every stat.
    Until this file exists, the app shows a welcome screen.
-3. **Coach messages (optional).** Commit `data/coach.json`:
+3. **Coach messages (optional).** Commit `data/coach.json`, an array of `{date, type, exercise, message, next}`:
    ```json
    [
-     { "date": "2026-12-18", "message": "Side delts are lagging. Add 2 sets of lateral raises." },
-     { "date": "2026-12-18", "exercise": "Bench Press (Barbell)", "message": "Try 82.5 kg × 6 next time." }
+     { "date": "2026-12-18", "type": "stuck", "exercise": "Chest Press (Machine)", "message": "3 sessions without progress.", "next": "110 kg × 8" },
+     { "date": "2026-12-18", "type": "add", "exercise": "Face Pull", "message": "Rear delts are low. Add these to shoulder day.", "next": "3 × 12" },
+     { "date": "2026-12-18", "type": "note", "message": "9-week streak. Nice." }
    ]
    ```
-   Messages appear newest first under **System messages** on the home screen. A message with `exercise` also shows on that exercise's page. The exercise name must match the Hevy title; case is ignored.
+   | type | colour | meaning |
+   |---|---|---|
+   | `stuck` | red | plateau |
+   | `progress` | green | keep going |
+   | `up` | purple/gold | move up a weight |
+   | `fix`, `swap` | amber | change something |
+   | `add` | blue | new exercise suggestion |
+   | `note` | grey | anything else (also the default when `type` is missing or unknown) |
+
+   Messages are grouped by type, newest first, on the home screen and on the matching exercise page. The exercise name must match the Hevy title; case is ignored.
+
+   `next` is shown as the exercise's **next session target**, replacing the System's own target, when the message is dated on or after the last session of that exercise. `add` messages are listed under **Suggested additions** on the Plan screen.
 4. **Install as a desktop app.** Open the site in Chrome, then use the install icon in the address bar (or **⋮ → Cast, save and share → Install page as app**).
 
 ### Data loading
@@ -46,8 +58,11 @@ Put `@name` anywhere in a Hevy workout description to tag the workout's gym, e.g
 | **Stats** | CHEST, SHOULDERS, BACK, ARMS, LEGS, CORE. Each week adds up to 25 hard sets of points per stat, and level = ⌊√(points/4)⌋ + 1. |
 | **Muscle mapping** | Exercise titles are mapped automatically: primary muscles get 1 set, secondary muscles get ½. On **Stats → Muscle mapping** you can fix any exercise, and unknown ones are listed first. Your edits are saved in localStorage. |
 | **Weekly scan** | Hard sets per muscle over the last 7 days vs a 10–20 target. Low muscles are flagged. |
-| **Rep range** | Warns when more than half of your sets in the last 4 weeks were under 6 reps. |
-| **STUCK** | No new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks). Suggests one fix: drop 10% and do 8–12 reps, add a set, or swap to a variation. |
+| **Rep range** | Target is **5–9 reps for every exercise**. Warns when fewer than half of your sets in the last 4 weeks are in 5–9 (drop sets aren't counted). The warning says whether you're going too heavy or too light. |
+| **Next session target** | Double progression, per exercise. Same weight with one more rep (on your weakest set) until every set hits 9 → then **one weight step up** for 5–6 reps. Under 5 reps → one step lighter. Back after 6+ weeks → one step lighter to ease in. Drop sets and lighter back-off sets are ignored when choosing the weight. |
+| **STUCK** | No new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks). The fix is always **one small step down** (about 5–10%: 120 → 110, 25 → 22.5), then build back up from 8–9 reps. It never suggests a big drop. |
+| **Weight steps** | The step is the biggest usual increment that is at most ~10% of the weight: barbell 2.5/5/10, dumbbell 2.5 (or 2 / 1 for 12 kg-style racks), machine/cable 1/2.5/5/10, plates on weighted dips and pull-ups 2.5/5. A weight you've already logged on that exercise nearby wins, because your gym actually has it. |
+| **Today's plan** | Pick a training day (your workout titles, e.g. "Back and tri"). Every exercise from your last session of that day is listed in order, with its target, and coach `add` suggestions come after. By default it picks the day you did longest ago among recent days (Hevy's generic "Morning workout" names are skipped). |
 | **Boss fight** | A linear trend over the last 6 sessions predicts a PR next session. The card shows a target set that beats your record. |
 | **Records** | Every session that beats the previous best. New records, level-ups, rank-ups and stat-ups each get a level-up screen. |
 | **Streak / deload** | Streak = consecutive weeks (Mon–Sun) with 3+ sessions. A deload warning appears after 6 weeks of training with no record. |

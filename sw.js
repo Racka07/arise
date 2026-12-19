@@ -2,7 +2,7 @@
 // App shell: network-first with an offline fallback, so updates show up right away.
 // Data files (data/*.json) are never touched here: the app always fetches them
 // fresh and keeps its own offline copy in IndexedDB.
-const CACHE = 'arise-shell-v1';
+const CACHE = 'arise-shell-v2';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/analysis.js',
   'manifest.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
