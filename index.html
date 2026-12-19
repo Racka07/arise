@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ARISE</title>
+  <meta name="description" content="ARISE – personal gym tracker">
+  <meta name="theme-color" content="#04060b">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="ARISE home">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <span>ARISE</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/" data-route="home">Status</a>
+      <a href="#/exercises" data-route="exercises">Exercises</a>
+      <a href="#/stats" data-route="stats">Stats</a>
+      <a href="#/quests" data-route="quests">Quests</a>
+      <a href="#/prs" data-route="prs">Records</a>
+      <a href="#/report" data-route="report">Report</a>
+      <a href="#/settings" data-route="settings">Settings</a>
+    </nav>
+    <div class="sync" id="sync" aria-live="polite"></div>
+  </header>
+  <main id="view" tabindex="-1">
+    <section class="panel boot"><p class="sys-line">SYSTEM BOOTING…</p></section>
+  </main>
+  <div id="overlay" class="overlay" hidden></div>
+  <div id="tooltip" class="tooltip" hidden></div>
+  <noscript><p class="panel">ARISE needs JavaScript to run.</p></noscript>
+</body>
+</html>
