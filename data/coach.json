@@ -1,0 +1,149 @@
+[
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "Chest Press (Machine)",
+    "message": "120×5–6 for 7 sessions with no e1RM progress (stuck around 140–148). Drop one step and build back up through 5–9.",
+    "next": "110 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Shoulder Press (Machine Plates)",
+    "message": "Hit 110×7 on Dec 10 and 110×5 on Dec 14; trend is still moving up. Keep both sets at 110 instead of dropping to 100 on the second set.",
+    "next": "110 kg × 2×6–8"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "Seated Incline Curl (Dumbbell)",
+    "message": "20 kg × 5–7 for 6 sessions with flat e1RM (~24). Drop one dumbbell step and build back to 20.",
+    "next": "18 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Lateral Raise (Cable)",
+    "message": "7.5×9/8 on Dec 10 and 11/7 on Dec 14 (the 7.2 kg entry looks like a typo). Get 9 on both sets at 7.5, then move to 10 kg.",
+    "next": "7.5 kg × 2×9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Lateral Raise (Dumbbell)",
+    "message": "12 kg × 5–7 plus drop sets, e1RM inching up (14.4 → 14.8). Stay at 12 and push the first two sets to 8–9 before going to 14.",
+    "next": "12 kg × 2×7–9 (+ drop set)"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Low Cable Fly Crossovers",
+    "message": "Steady at 20 kg: 7/6 → 8/6 → 7/7. Keep the weight and chase 8–9 on both sets.",
+    "next": "20 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "Hammer Curl (Dumbbell)",
+    "message": "24 kg × 5–7 for 4 sessions with no e1RM improvement. Drop one step and work back up.",
+    "next": "22 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "Pull Up (Weighted)",
+    "message": "15 kg × 6/4–5 for 4 sessions with no progress, and second sets keep falling below 5. Drop one plate step and own clean 8–9s.",
+    "next": "12.5 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Single Arm Triceps Pushdown (Cable)",
+    "message": "Hit 25×8/7 on Dec 10 (best yet), 25×5 on Dec 15. Keep the wrist neutral and low as you noted; stay at 25 and build to 9s.",
+    "next": "25 kg × 2×7–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "T Bar Row",
+    "message": "e1RM slipping over the last 3 sessions (78 → 78 → 74), 60–65 × 5–8. Do both sets at 60 kg until you get 9s, then return to 65.",
+    "next": "60 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Seated Row (Machine)",
+    "message": "120×7/6 on Dec 11 was a best, then 110×8/7 on Dec 15. Get 9 on both sets at 110, then go back to 120 for 5–7.",
+    "next": "110 kg × 2×9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "Overhead Triceps Extension (Cable)",
+    "message": "e1RM has dropped 3 sessions in a row (52 → 50 → 46); you already stepped down to 37.5, which is the right move. Build to 9s here before going back to 40.",
+    "next": "37.5 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Straight Bar Over Head Tricep",
+    "message": "After the form change, 37.5×9/7 on Dec 10. Keep the new form, hit 9 on both sets, then 40 kg.",
+    "next": "37.5 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "stuck",
+    "exercise": "Rope Cable Curl",
+    "message": "e1RM falling (46.7 → 43.2) and the last set was only 35×4 (below 5). Drop one cable step and rebuild.",
+    "next": "32.5 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Squat (Barbell)",
+    "message": "Strong trend: e1RM 147 → 152 → 156, 130×6 on Dec 9. The second set at 130 fell to 3, so use 120 for the back-off set. Not trained for 10 days, so get it in this week.",
+    "next": "130 kg × 6–7, then 120 kg × 7–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "progress",
+    "exercise": "Incline Bench Press (Smith Machine)",
+    "message": "70×7/7 → 70×8/7, moving well. Get 9 on both sets, then go to 72.5.",
+    "next": "70 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "up",
+    "exercise": "Chest Supported Y Raise (Dumbbell)",
+    "message": "5 kg × 9–11 every time since November, which is above your 5–9 range. Move up a dumbbell step and do it weekly, not every other week.",
+    "next": "7 kg × 2×6–8"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "add",
+    "exercise": "Lying Leg Curl (Machine)",
+    "message": "Hamstrings get no direct work, and legs only get one squat day a week. Add to the squat day after squats.",
+    "next": "3×6–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "add",
+    "exercise": "Single Leg Standing Calf Raise (Dumbbell)",
+    "message": "Calves aren't trained at all right now. Add to the squat day with a full stretch and a pause at the top.",
+    "next": "3×7–9 each leg"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "add",
+    "exercise": "Rear Delt Reverse Fly (Cable)",
+    "message": "Rear delts only get Y raises every other week. Add to Back and tri day after rows.",
+    "next": "2×7–9"
+  },
+  {
+    "date": "2026-12-19",
+    "type": "add",
+    "exercise": "Cable Crunch",
+    "message": "There's no direct ab work. Add to Chest and back day, heavy enough that 9 is hard.",
+    "next": "2×7–9"
+  }
+]
