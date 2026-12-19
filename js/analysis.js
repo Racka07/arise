@@ -697,8 +697,7 @@ export function weeklyScan(workouts, overrides = {}, now = new Date()) {
 /* Stats (CHEST, SHOULDERS, ...)                                       */
 /* ------------------------------------------------------------------ */
 
-// Sets above the weekly target's top (12) are junk volume and earn no stat points.
-export const STAT_WEEKLY_CAP = WEEKLY_TARGET.max;
+export const STAT_WEEKLY_CAP = 25;
 
 function statSetsForExercise(title, overrides) {
   // A set credits each stat once, with the largest weight among that stat's muscles.
