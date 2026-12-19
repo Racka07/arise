@@ -244,7 +244,9 @@ test('computeStats: points capped per week, level grows with weeks of hard sets'
   ]);
   const chest = A.computeStats(w, {}, NOW).find((s) => s.stat === 'CHEST');
   assert.equal(chest.points, A.STAT_WEEKLY_CAP);
-  assert.equal(chest.level, A.statLevelFromPoints(25).level);
+  assert.equal(A.STAT_WEEKLY_CAP, 12);
+  assert.equal(chest.points, 12);
+  assert.equal(chest.level, A.statLevelFromPoints(12).level);
   assert.equal(chest.thisWeek, 40);
   // Bench secondaries (front delts, triceps) give half credit to SHOULDERS / ARMS
   const sh = A.computeStats(w, {}, NOW).find((s) => s.stat === 'SHOULDERS');
