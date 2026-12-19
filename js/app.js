@@ -152,7 +152,7 @@ function setText(s) {
   return t || '—';
 }
 function rankBadge(rank, big = false) {
-  if (!rank) return `<span class="rank none${big ? ' big' : ''}" title="No rank standard for this exercise">–</span>`;
+  if (!rank) return `<span class="rank none${big ? ' big' : ''}" title="Not ranked (cardio or timed hold)">–</span>`;
   return `<span class="rank rank-${rank}${big ? ' big' : ''}" title="Rank ${rank}">${rank}</span>`;
 }
 function gymBadge(h) {
@@ -506,7 +506,7 @@ function viewExercises() {
   const rows = v.visible
     .filter((h) => !q || A.displayName(h).toLowerCase().includes(q))
     .map((h) => {
-      const r = A.rankForHistory(h, settings.bodyweight);
+      const r = A.rankForHistory(h, settings.bodyweight, overrides);
       const p = v.plateaus.get(h.key) || {};
       const boss = v.bosses.find((b) => b.key === h.key);
       const t = A.resolveTarget(h, state.coach, v.targets.get(h.key));
@@ -535,7 +535,7 @@ function viewExercises() {
 function viewExercise(key) {
   const h = state.full.histories.get(key);
   if (!h) return `<section class="panel"><h2>Unknown exercise</h2><p>No history for <b>${esc(key)}</b>. <a href="#/exercises">Back to exercises</a></p></section>`;
-  const r = A.rankForHistory(h, settings.bodyweight);
+  const r = A.rankForHistory(h, settings.bodyweight, overrides);
   const p = A.detectPlateau(h);
   const boss = p.stuck ? null : A.predictBoss(h);
   const prs = state.full.prs.filter((x) => x.key === key);
@@ -557,10 +557,11 @@ function viewExercise(key) {
     </section>`;
 
   const rankBlock = r
-    ? `<div class="row" style="flex-wrap:nowrap">${rankBadge(r.rank, true)}<div><div class="title muted">${esc(r.standard.name)} standard</div>
-        <div class="num" style="font-size:1.3rem">${r.ratio.toFixed(2)}× BW</div>
-        <div class="muted">${r.nextRank ? `${fmtKg(Math.ceil(r.nextKg))} e1RM for rank ${r.nextRank}` : 'Max rank'}</div></div></div>`
-    : `<p class="muted">No rank standard for this exercise.</p>`;
+    ? `<div class="row" style="flex-wrap:nowrap">${rankBadge(r.rank, true)}<div><div class="title muted">${esc(r.standard.name)} ${r.estimate ? 'estimate' : 'standard'}</div>
+        <div class="num" style="font-size:1.3rem">${esc(r.display)}</div>
+        <div class="muted">${r.nextRank ? `${esc(r.nextText)} for rank ${r.nextRank}` : 'Max rank'}</div>
+        ${r.estimate ? '<div class="dim" style="font-size:.8rem">Estimated from muscle, movement and equipment</div>' : ''}</div></div>`
+    : `<p class="muted">Cardio and timed holds are not ranked.</p>`;
 
   return `<div class="page-head"><div><p><a href="#/exercises">◂ Exercises</a></p><h1>${esc(h.title)}${gymBadge(h)}</h1>
       <p>${esc(muscles.primary.map((m) => A.MUSCLES[m].label).join(', ') || 'No muscles mapped')}${muscles.secondary.length ? ` · secondary: ${esc(muscles.secondary.map((m) => A.MUSCLES[m].label).join(', '))}` : ''}
@@ -588,10 +589,10 @@ function viewExercise(key) {
       <tbody>${[...h.sessions].reverse().map((s) => `<tr>
         <td style="white-space:nowrap">${esc(fmtDate(s.date))}${s.gym !== 'main' ? ` <span class="badge gym">@${esc(s.gym)}</span>` : ''}</td>
         <td class="muted">${esc(s.workoutTitle)}</td>
-        <td><div class="sets">${s.allSets.map((x) => `<span class="set ${esc(x.type)}${x === s.bestSet ? ' best' : ''}" title="${esc(x.type)}">${x.type === 'warmup' ? 'W ' : x.type === 'dropset' ? 'D ' : x.type === 'failure' ? 'F ' : ''}${esc(setText(x))}</span>`).join('')}</div></td>
+        <td><div class="sets">${s.allSets.map((x) => `<span class="set ${esc(x.type)}${x === s.bestSet ? ' best' : ''}${x.suspect ? ' suspect' : ''}" title="${x.suspect ? 'Ignored: looks like a logging typo' : esc(x.type)}">${x.type === 'warmup' ? 'W ' : x.type === 'dropset' ? 'D ' : x.type === 'failure' ? 'F ' : ''}${esc(setText(x))}</span>`).join('')}</div></td>
         <td class="n">${metricValue(h.metric, s.best)}</td>
         <td class="n">${s.volume ? fmtKg(Math.round(s.volume)) : '—'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="legend">W = warmup (ignored in stats) · D = dropset · F = failure · gold = best set of the session</p></section>
+      <p class="legend">W = warmup (ignored in stats) · D = dropset · F = failure · gold = best set of the session · struck through = ignored typo</p></section>
   </div>`;
 }
 
@@ -878,7 +879,7 @@ function viewSettings() {
     <section class="panel span-12"><h2>How the System scores you</h2><ul>
       <li><b>XP</b> = total volume (kg × reps of all non-warmup sets) + quest XP. Level n needs ${fmt(A.XP_PER_LEVEL_BASE)} × (n−1)² XP.</li>
       <li><b>Est. 1RM</b> uses Epley: weight × (1 + reps / 30). Warmup sets are ignored everywhere.</li>
-      <li><b>Ranks</b> compare your best est. 1RM to your bodyweight. Machine, cable and Smith exercises are ranked per gym.</li>
+      <li><b>Ranks</b> compare your best est. 1RM to your bodyweight. Main lifts and common machines use named standards. Every other exercise gets an estimated rank from its main muscle, movement (compound or isolation) and equipment. Dumbbells are judged per dumbbell, weighted pull-ups and dips on bodyweight + load, and bodyweight moves on reps. Machine, cable and Smith exercises are ranked per gym. Obvious logging typos are ignored.</li>
       <li><b>Rep range</b> = ${A.REP_RANGE.min}–${A.REP_RANGE.max} reps for every exercise. <b>Next session target</b>: same weight with one more rep until every set hits ${A.REP_RANGE.max}, then one weight step up for ${A.REP_RANGE.min}–${A.REP_RANGE.min + 1} reps.</li>
       <li><b>Stuck</b> = no new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks). The fix is always one small step down (about 5–10%, preferring a weight you have used before), then build back up.</li>
       <li><b>Boss</b> = a linear trend over your last 6 sessions predicts a new record next session.</li>

@@ -488,3 +488,47 @@ test('weekly target is 6–12 and failure sets count as hard sets', () => {
   const h = A.buildExerciseHistories(w).get('Bench Press (Barbell)');
   assert.ok(Math.abs(h.best - A.epley1RM(90, 7)) < 1e-9);
 });
+
+// ---- rank everything / typos ------------------------------------------------
+test('every weighted or bodyweight exercise gets a rank; cardio does not', () => {
+  const w = A.normalizeWorkouts([workout(1, daysAgo(1), [
+    ex('Lateral Raise (Dumbbell)', [set(12, 8)]),
+    ex('Bicep Curl (Cable)', [set(30, 8)]),
+    ex('Leg Extension (Machine)', [set(70, 8)]),
+    ex('Pull Up', [set(null, 12)]),
+    ex('Pull Up (Weighted)', [set(20, 6)]),
+    ex('Zottman Mystery Move', [set(20, 8)]),
+    ex('Spinning', [{ type: 'normal', weight_kg: null, reps: null, duration_seconds: 1200 }]),
+  ])]);
+  const hs = A.buildExerciseHistories(w);
+  const rank = (t) => A.rankForHistory([...hs.values()].find((h) => h.title === t), 90, { 'Zottman Mystery Move': ['biceps'] });
+  // 12 kg × 8 → e1RM 15.2 per dumbbell = 0.169 × BW → A
+  assert.equal(rank('Lateral Raise (Dumbbell)').rank, 'A');
+  assert.equal(rank('Lateral Raise (Dumbbell)').estimate, true);
+  assert.ok(rank('Bicep Curl (Cable)').rank);
+  assert.ok(rank('Leg Extension (Machine)').rank);
+  assert.equal(rank('Pull Up').rank, 'B'); // 12 reps
+  assert.equal(rank('Pull Up').display, '12 reps');
+  assert.equal(rank('Pull Up (Weighted)').kind, 'bw-total'); // (90 + 20) × 1.2 / 90 = 1.47 → B
+  assert.equal(rank('Pull Up (Weighted)').rank, 'B');
+  assert.ok(rank('Zottman Mystery Move').rank); // user-mapped exercise
+  assert.equal(rank('Spinning'), null);
+  // Named standards still win
+  const b = A.buildExerciseHistories(A.normalizeWorkouts([workout(1, daysAgo(1), [ex('Bench Press (Barbell)', [set(100, 1)])])]));
+  assert.equal(A.rankForHistory(b.get('Bench Press (Barbell)'), 90).estimate, false);
+});
+
+test('obvious typos are ignored', () => {
+  const sessions = [16, 16, 17.5, 18, 18, 20].map((wt, i) => workout('t' + i, daysAgo(20 - i * 3), [ex('Seated Incline Curl (Dumbbell)', [set(wt, 7), set(wt, 6)])]));
+  sessions.push(workout('typo', daysAgo(1), [ex('Seated Incline Curl (Dumbbell)', [set(20, 7), set(164, 6)])]));
+  sessions.push(workout('dip', daysAgo(1), [ex('Triceps Dip (Weighted)', [set(null, 10), set(6, 87)])]));
+  const hs = A.buildExerciseHistories(A.normalizeWorkouts(sessions));
+  const curl = hs.get('Seated Incline Curl (Dumbbell)');
+  assert.ok(curl.best < 30);
+  assert.equal(curl.sessions.at(-1).sets.length, 1);
+  assert.equal(curl.sessions.at(-1).allSets[1].suspect, true);
+  assert.equal(A.findPRs(hs).filter((p) => p.value > 100).length, 0);
+  const dip = hs.get('Triceps Dip (Weighted)');
+  assert.equal(dip.metric, 'reps');
+  assert.equal(dip.best, 10);
+});

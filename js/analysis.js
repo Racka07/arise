@@ -256,6 +256,7 @@ export function buildExerciseHistories(workouts) {
     }
   }
   for (const h of map.values()) {
+    markSuspectSets(h);
     h.metric = metricFor(h.sessions.flatMap((s) => s.sets));
     for (const s of h.sessions) {
       s.best = 0;
@@ -273,6 +274,21 @@ export function buildExerciseHistories(workouts) {
   }
   for (const [k, h] of map) if (!h.sessions.length) map.delete(k);
   return map;
+}
+
+/**
+ * Obvious logging typos (164 kg on a 16–20 kg curl, 87 reps on weighted dips) are
+ * flagged `suspect` and left out of the analysis. A weighted set is suspect when it
+ * has more than 50 reps, or (with 6+ sets of history) an e1RM above 1.75× the median.
+ */
+export function markSuspectSets(history) {
+  const all = history.sessions.flatMap((s) => s.sets).filter((x) => num(x.weight_kg) > 0 && num(x.reps) > 0);
+  const e1 = all.map((x) => epley1RM(x.weight_kg, x.reps));
+  const med = all.length >= 6 ? median(e1) : 0;
+  all.forEach((x, i) => {
+    if (num(x.reps) > 50 || (med > 0 && e1[i] > 1.75 * med)) x.suspect = true;
+  });
+  for (const s of history.sessions) s.sets = s.sets.filter((x) => !x.suspect);
 }
 
 /** Display name: "Leg Press (Machine) · @gym2" for per-gym exercises. */
@@ -583,13 +599,153 @@ export function rankFromRatio(ratio, thresholds) {
   return { rank, index: i, ratio, nextRatio, nextRank: RANKS[i + 1] || null, progress: Math.max(0, Math.min(1, progress)) };
 }
 
-/** Rank of one exercise history, or null when no standard applies. */
-export function rankForHistory(history, bodyweight = DEFAULT_BODYWEIGHT) {
-  if (history.metric !== 'e1rm') return null;
-  const std = standardFor(history.title);
-  if (!std || !(bodyweight > 0)) return null;
-  const r = rankFromRatio(history.best / bodyweight, std.t);
-  return { ...r, standard: std, e1rm: history.best, nextKg: r.nextRatio == null ? null : r.nextRatio * bodyweight };
+// Rank standards for exercises without a named standard, by main muscle,
+// movement type and equipment. Ratios are e1RM / bodyweight (dumbbells: per dumbbell).
+const T = (...t) => t;
+const CATEGORY_STANDARDS = {
+  chest: {
+    compound: { barbell: T(0.5, 0.75, 1.0, 1.25, 1.5), dumbbell: T(0.2, 0.3, 0.4, 0.5, 0.6), machine: T(0.5, 0.75, 1.0, 1.3, 1.6), cable: T(0.3, 0.45, 0.6, 0.8, 1.0) },
+    isolation: { dumbbell: T(0.1, 0.15, 0.22, 0.3, 0.38), machine: T(0.3, 0.5, 0.75, 1.0, 1.25), cable: T(0.1, 0.16, 0.24, 0.32, 0.4) },
+  },
+  front_delts: {
+    compound: { barbell: T(0.35, 0.5, 0.65, 0.8, 1.0), dumbbell: T(0.15, 0.22, 0.3, 0.38, 0.47), machine: T(0.35, 0.5, 0.7, 0.9, 1.1), cable: T(0.2, 0.3, 0.4, 0.5, 0.6) },
+    isolation: { dumbbell: T(0.06, 0.09, 0.13, 0.17, 0.22), cable: T(0.06, 0.1, 0.14, 0.19, 0.24), machine: T(0.15, 0.25, 0.35, 0.5, 0.65), barbell: T(0.15, 0.22, 0.3, 0.4, 0.5) },
+  },
+  side_delts: {
+    compound: { barbell: T(0.25, 0.35, 0.5, 0.65, 0.8) },
+    isolation: { dumbbell: T(0.06, 0.09, 0.12, 0.16, 0.2), cable: T(0.04, 0.07, 0.1, 0.13, 0.17), machine: T(0.15, 0.25, 0.35, 0.5, 0.65) },
+  },
+  rear_delts: {
+    isolation: { dumbbell: T(0.04, 0.07, 0.1, 0.13, 0.17), cable: T(0.04, 0.07, 0.1, 0.13, 0.17), machine: T(0.15, 0.25, 0.35, 0.5, 0.65) },
+  },
+  lats: {
+    compound: { cable: T(0.5, 0.75, 1.0, 1.2, 1.45), machine: T(0.5, 0.75, 1.0, 1.2, 1.45), dumbbell: T(0.25, 0.4, 0.55, 0.7, 0.85), barbell: T(0.5, 0.75, 1.0, 1.25, 1.5) },
+    isolation: { cable: T(0.15, 0.25, 0.35, 0.45, 0.55), dumbbell: T(0.15, 0.25, 0.35, 0.45, 0.55) },
+  },
+  upper_back: {
+    compound: { cable: T(0.5, 0.75, 1.0, 1.25, 1.5), machine: T(0.5, 0.75, 1.0, 1.25, 1.5), dumbbell: T(0.25, 0.4, 0.55, 0.7, 0.85), barbell: T(0.5, 0.75, 1.0, 1.25, 1.5) },
+    isolation: { dumbbell: T(0.3, 0.45, 0.6, 0.8, 1.0), barbell: T(0.75, 1.0, 1.5, 2.0, 2.5), machine: T(0.75, 1.0, 1.5, 2.0, 2.5) },
+  },
+  lower_back: {
+    isolation: { bodyweight: T(0.1, 0.2, 0.35, 0.5, 0.7), machine: T(0.5, 0.75, 1.0, 1.3, 1.6) },
+  },
+  biceps: {
+    isolation: { dumbbell: T(0.1, 0.15, 0.2, 0.27, 0.35), barbell: T(0.2, 0.3, 0.45, 0.6, 0.75), cable: T(0.15, 0.25, 0.35, 0.5, 0.65), machine: T(0.2, 0.3, 0.45, 0.6, 0.75) },
+  },
+  triceps: {
+    compound: { barbell: T(0.4, 0.6, 0.85, 1.1, 1.35), machine: T(0.5, 0.75, 1.0, 1.3, 1.6) },
+    isolation: { cable: T(0.2, 0.3, 0.45, 0.6, 0.75), dumbbell: T(0.1, 0.15, 0.22, 0.3, 0.4), barbell: T(0.25, 0.4, 0.55, 0.7, 0.9), machine: T(0.3, 0.45, 0.65, 0.85, 1.1) },
+  },
+  forearms: {
+    isolation: { barbell: T(0.2, 0.3, 0.45, 0.6, 0.75), dumbbell: T(0.08, 0.12, 0.17, 0.23, 0.3), cable: T(0.15, 0.25, 0.35, 0.5, 0.65) },
+  },
+  quads: {
+    compound: { barbell: T(0.75, 1.0, 1.5, 2.0, 2.5), dumbbell: T(0.2, 0.3, 0.45, 0.6, 0.75), machine: T(1.0, 1.5, 2.25, 3.0, 3.75) },
+    isolation: { machine: T(0.4, 0.6, 0.85, 1.1, 1.4), cable: T(0.2, 0.3, 0.45, 0.6, 0.75) },
+  },
+  hamstrings: {
+    compound: { barbell: T(0.75, 1.0, 1.5, 1.9, 2.3), dumbbell: T(0.25, 0.4, 0.55, 0.7, 0.9) },
+    isolation: { machine: T(0.3, 0.45, 0.65, 0.85, 1.1), cable: T(0.15, 0.25, 0.35, 0.5, 0.65) },
+  },
+  glutes: {
+    compound: { barbell: T(0.75, 1.25, 1.75, 2.25, 3.0), machine: T(0.75, 1.25, 1.75, 2.25, 3.0) },
+    isolation: { machine: T(0.5, 0.75, 1.0, 1.3, 1.6), cable: T(0.15, 0.25, 0.35, 0.5, 0.65) },
+  },
+  adductors: { isolation: { machine: T(0.4, 0.6, 0.85, 1.1, 1.4) } },
+  calves: { isolation: { machine: T(0.5, 0.8, 1.2, 1.6, 2.0), barbell: T(0.5, 0.8, 1.2, 1.6, 2.0), dumbbell: T(0.15, 0.25, 0.35, 0.5, 0.65) } },
+  abs: { isolation: { machine: T(0.3, 0.45, 0.65, 0.85, 1.1), cable: T(0.3, 0.45, 0.65, 0.85, 1.1), dumbbell: T(0.1, 0.15, 0.22, 0.3, 0.4) } },
+  obliques: { isolation: { machine: T(0.3, 0.45, 0.65, 0.85, 1.1), cable: T(0.3, 0.45, 0.65, 0.85, 1.1), dumbbell: T(0.1, 0.15, 0.22, 0.3, 0.4) } },
+};
+const GENERIC_STANDARD = T(0.2, 0.35, 0.5, 0.7, 0.9);
+// Weighted pull-ups / dips: (bodyweight + added) e1RM / bodyweight.
+const WEIGHTED_BW = { pull: T(1.05, 1.2, 1.4, 1.6, 1.85), dip: T(1.1, 1.3, 1.5, 1.75, 2.0) };
+// Bodyweight moves without added load: best reps.
+const REP_STANDARDS = [
+  [/pull.?up|chin.?up|muscle.?up/, T(3, 6, 10, 15, 20)],
+  [/\bdips?\b/, T(5, 10, 15, 22, 30)],
+  [/push.?up/, T(10, 20, 30, 45, 60)],
+  [/./, T(8, 12, 18, 25, 35)],
+];
+const COMPOUND_RE = /press|row|squat|deadlift|pulldown|pull.?down|pull.?up|chin.?up|\bdips?\b|lunge|thrust|hack|romanian|rdl|good morning|step.?up|push.?up|close.?grip|rack pull/;
+
+function movementOf(title) {
+  const t = title.toLowerCase();
+  if (/straight.?arm|pullover|calf|fly|flye|raise|curl|extension|kickback|pushdown|push.?down/.test(t) && !/leg press/.test(t)) return 'isolation';
+  return COMPOUND_RE.test(t) ? 'compound' : 'isolation';
+}
+
+function pickThresholds(muscle, movement, equipment, title) {
+  if (/face pull/i.test(title)) return T(0.15, 0.22, 0.3, 0.4, 0.5);
+  const cat = CATEGORY_STANDARDS[muscle];
+  if (!cat) return GENERIC_STANDARD;
+  const eq = equipment === 'smith' || equipment === 'other' ? 'machine' : equipment === 'kettlebell' ? 'dumbbell' : equipment;
+  const order = [eq, 'machine', 'cable', 'dumbbell', 'barbell', 'bodyweight'];
+  for (const mv of [movement, movement === 'compound' ? 'isolation' : 'compound']) {
+    const table = cat[mv];
+    if (!table) continue;
+    for (const e of order) if (table[e]) return table[e];
+  }
+  return GENERIC_STANDARD;
+}
+
+/**
+ * Rank standard for an exercise without a named standard (estimate):
+ * { standard, thresholds, value, kind: 'ratio' | 'bw-total' | 'reps' } or null for cardio / timed holds.
+ */
+export function categoryStandard(history, bodyweight = DEFAULT_BODYWEIGHT, overrides = {}) {
+  const t = history.title.toLowerCase();
+  const m = musclesFor(history.title, overrides);
+  const muscle = m.primary[0];
+  if (!muscle || history.metric === 'duration' || history.metric === 'none') return null;
+  const label = MUSCLES[muscle].label;
+  if (history.metric === 'reps') {
+    const [, th] = REP_STANDARDS.find(([re]) => re.test(t));
+    return { standard: { id: `reps:${muscle}`, name: `${label} · bodyweight reps`, estimate: true }, thresholds: th, value: history.best, kind: 'reps' };
+  }
+  const weightedBW = history.equipment === 'bodyweight' && /pull.?up|chin.?up|\bdips?\b/.test(t);
+  if (weightedBW) {
+    let best = 0;
+    for (const s of history.sessions) for (const x of s.sets) best = Math.max(best, epley1RM(bodyweight + num(x.weight_kg), x.reps));
+    const th = /dip/.test(t) ? WEIGHTED_BW.dip : WEIGHTED_BW.pull;
+    return { standard: { id: `bw:${muscle}`, name: `${label} · bodyweight + load`, estimate: true }, thresholds: th, value: best / bodyweight, kind: 'bw-total' };
+  }
+  const movement = movementOf(history.title);
+  const th = pickThresholds(muscle, movement, history.equipment, history.title);
+  return {
+    standard: { id: `cat:${muscle}:${movement}:${history.equipment}`, name: `${label} ${movement} · ${history.equipment}`, estimate: true },
+    thresholds: th, value: history.best / bodyweight, kind: 'ratio',
+  };
+}
+
+/**
+ * Rank of one exercise history. Named standards (bench, squat, ...) first; every
+ * other exercise gets an estimated rank from its main muscle, movement and equipment.
+ * Cardio and timed holds stay unranked (null).
+ */
+export function rankForHistory(history, bodyweight = DEFAULT_BODYWEIGHT, overrides = {}) {
+  if (!(bodyweight > 0)) return null;
+  const std = history.metric === 'e1rm' ? standardFor(history.title) : null;
+  if (std) {
+    const r = rankFromRatio(history.best / bodyweight, std.t);
+    const nextKg = r.nextRatio == null ? null : r.nextRatio * bodyweight;
+    return { ...r, standard: std, estimate: false, kind: 'ratio', e1rm: history.best, nextKg,
+      display: `${r.ratio.toFixed(2)}× BW`, nextText: nextKg == null ? null : `${Math.ceil(nextKg)} kg e1RM` };
+  }
+  const cat = categoryStandard(history, bodyweight, overrides);
+  if (!cat) return null;
+  const r = rankFromRatio(cat.value, cat.thresholds);
+  let display, nextText = null, nextKg = null;
+  if (cat.kind === 'reps') {
+    display = `${Math.round(cat.value)} reps`;
+    if (r.nextRatio != null) nextText = `${Math.ceil(r.nextRatio)} reps`;
+  } else if (cat.kind === 'bw-total') {
+    display = `${cat.value.toFixed(2)}× BW incl. body`;
+    if (r.nextRatio != null) { nextKg = r.nextRatio * bodyweight; nextText = `+${Math.max(0, Math.ceil(nextKg - bodyweight))} kg added (e1RM)`; }
+  } else {
+    display = `${cat.value.toFixed(2)}× BW${history.equipment === 'dumbbell' ? ' per dumbbell' : ''}`;
+    if (r.nextRatio != null) { nextKg = r.nextRatio * bodyweight; nextText = `${Math.ceil(nextKg)} kg e1RM`; }
+  }
+  return { ...r, ratio: cat.kind === 'ratio' ? cat.value : r.ratio, standard: cat.standard, estimate: true, kind: cat.kind, e1rm: history.best, nextKg, display, nextText };
 }
 
 /** Best rank per main lift (over all matching exercises) + overall hunter rank. */

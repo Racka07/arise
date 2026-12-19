@@ -204,6 +204,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .set.dropset { color: var(--cyan); }
 .set.failure { color: var(--bad); }
 .set.best { border-color: var(--gold); color: var(--gold); }
+.set.suspect { text-decoration: line-through; color: var(--dim); border-style: dashed; border-color: var(--line-soft); }
 
 /* ---------- weekly scan ---------- */
 .scan { display: grid; grid-template-columns: 130px 1fr 96px; gap: 8px 12px; align-items: center; font-size: 0.95rem; }
