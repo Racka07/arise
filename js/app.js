@@ -424,7 +424,7 @@ function stuckPanel(limit = 8) {
 }
 
 function scanPanel(scan, title = 'Weekly scan', note = 'Hard sets in the last 7 days') {
-  const max = Math.max(24, ...scan.map((s) => s.sets));
+  const max = Math.max(A.WEEKLY_TARGET.max * 1.5, ...scan.map((s) => s.sets));
   const pct = (x) => `${(x / max) * 100}%`;
   return `<section class="panel span-6">
     <div class="spread"><h2 class="panel-title">${title}</h2><span class="muted">${note}</span></div>
@@ -841,7 +841,7 @@ function viewReport() {
     </div>
     ${r.sessions >= 3 ? '<p style="color:var(--good)">✓ Streak week: 3+ sessions.</p>' : `<p class="muted">${3 - r.sessions} more session${3 - r.sessions > 1 ? 's' : ''} needed for a streak week.</p>`}
     ${v.deload.warn ? `<p><span class="badge stuck">Deload</span> No records for ${v.deload.weeksSincePR} weeks. Plan a lighter week.</p>` : ''}</section>
-    ${scanPanel(scan, 'Sets per muscle', 'This week vs 10–20 target')}
+    ${scanPanel(scan, 'Sets per muscle', `This week vs ${A.WEEKLY_TARGET.min}–${A.WEEKLY_TARGET.max} target`)}
     <section class="panel span-6"><h2>Records this week</h2>${prList(r.prs, 50)}</section>
     <section class="panel span-12"><h2>Sessions</h2>${r.workouts.length ? `<ul class="list">${r.workouts.map((w) => `<li class="spread"><span><b>${esc(w.title)}</b> <span class="muted">${esc(fmtDate(w.start, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>${w.gym !== 'main' ? ` <span class="badge gym">@${esc(w.gym)}</span>` : ''}<br>
       <span class="muted" style="font-size:.9rem">${w.exercises.map((e) => esc(e.title)).join(' · ')}</span></span><span class="num">${fmt(A.workoutVolume(w) / 1000, 1)}t</span></li>`).join('')}</ul>` : '<p class="empty">No sessions this week.</p>'}</section>

@@ -10,7 +10,7 @@ export const DEFAULT_GYM = 'main';
 export const DEFAULT_BODYWEIGHT = 90;
 export const RANKS = ['E', 'D', 'C', 'B', 'A', 'S'];
 export const STATS = ['CHEST', 'SHOULDERS', 'BACK', 'ARMS', 'LEGS', 'CORE'];
-export const WEEKLY_TARGET = { min: 10, max: 20 };
+export const WEEKLY_TARGET = { min: 6, max: 12 }; // hard sets per muscle per week (2 sets to failure per exercise)
 /** Target rep range for every exercise (double progression: build reps 5→9, then add weight). */
 export const REP_RANGE = { min: 5, max: 9 };
 export const DAY_MS = 86400000;
@@ -35,7 +35,7 @@ export const MUSCLES = {
   obliques: { label: 'Obliques', stat: 'CORE' },
 };
 
-// Muscle groups that get a 10–20 hard sets/week target in the weekly scan.
+// Muscle groups that get a WEEKLY_TARGET (6–12) hard sets/week target in the weekly scan.
 export const SCAN_GROUPS = [
   'chest', 'front_delts', 'side_delts', 'rear_delts', 'lats', 'upper_back',
   'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs',
@@ -98,7 +98,7 @@ export function isWarmup(set) {
   return (set && set.type) === 'warmup';
 }
 
-/** Every non-warmup set (normal, failure, dropset) counts as a hard set. */
+/** Every non-warmup set counts as a hard set: normal, failure and dropset. */
 export function workingSets(sets) {
   return (sets || []).filter((s) => s && !isWarmup(s));
 }

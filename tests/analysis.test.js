@@ -229,9 +229,10 @@ test('weeklyScan counts primary as 1 and secondary as 0.5, flags low groups', ()
   ]);
   const scan = Object.fromEntries(A.weeklyScan(w, {}, NOW).map((s) => [s.muscle, s]));
   assert.equal(scan.chest.sets, 12);
-  assert.equal(scan.chest.status, 'ok');
+  assert.equal(scan.chest.status, 'ok'); // 6–12 target
   assert.equal(scan.triceps.sets, 6);
-  assert.equal(scan.triceps.status, 'low');
+  assert.equal(scan.triceps.status, 'ok');
+  assert.equal(scan.front_delts.sets, 6);
   assert.equal(scan.side_delts.sets, 0);
   assert.equal(scan.side_delts.status, 'low');
 });
@@ -464,4 +465,26 @@ test('planDays / suggestDay / buildPlan', () => {
   assert.equal(plan.items[0].target.text, '80 kg × 8');
   assert.equal(plan.items[1].target.kind, 'up');
   assert.equal(plan.adds.length, 1);
+});
+
+test('weekly target is 6–12 and failure sets count as hard sets', () => {
+  assert.deepEqual(A.WEEKLY_TARGET, { min: 6, max: 12 });
+  // 2 sets to failure per exercise: 3 chest exercises = 6 hard sets
+  const w = A.normalizeWorkouts([workout(1, daysAgo(1), [
+    ex('Bench Press (Barbell)', [set(60, 10, 'warmup'), set(90, 7, 'failure'), set(90, 6, 'failure')]),
+    ex('Chest Press (Machine)', [set(100, 8, 'failure'), set(100, 7, 'failure')]),
+    ex('Butterfly (Pec Deck)', [set(60, 9, 'failure'), set(40, 12, 'dropset')]),
+    ex('Lateral Raise (Dumbbell)', [set(12, 8, 'failure'), set(12, 7, 'failure')]),
+    ex('Leg Extension (Machine)', Array(13).fill(set(50, 8, 'failure'))),
+  ])]);
+  const scan = Object.fromEntries(A.weeklyScan(w, {}, NOW).map((s) => [s.muscle, s]));
+  assert.equal(scan.chest.sets, 6);
+  assert.equal(scan.chest.status, 'ok');
+  assert.equal(scan.side_delts.sets, 2);
+  assert.equal(scan.side_delts.status, 'low');
+  assert.equal(scan.quads.status, 'high');
+  // Failure sets are working sets everywhere (volume, 1RM, stats)
+  assert.equal(A.workingSets(w[0].exercises[0].sets).length, 2);
+  const h = A.buildExerciseHistories(w).get('Bench Press (Barbell)');
+  assert.ok(Math.abs(h.best - A.epley1RM(90, 7)) < 1e-9);
 });
