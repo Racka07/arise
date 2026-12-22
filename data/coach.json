@@ -1,155 +1,176 @@
 [
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "stuck",
     "exercise": "Chest Press (Machine)",
-    "message": "Main gym: 120×5–6 for 7 sessions, e1RM flat at 140–148 (~4 sets/week). Today's 110/100 kg in Lithuania was a different machine, so it doesn't count. Drop one step and build back to 120.",
+    "message": "Main gym: 120×5–6 for 6 sessions, e1RM flat at 140–148 (~4 sets/week). The Lithuania 110/100 kg doesn't count (different machine). Drop one step and build back to 120.",
     "next": "110 kg × 2×8–9"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Shoulder Press (Machine Plates)",
-    "message": "Main gym best is still 110×7 (Dec 10); Dec 14 was 110×5 + 100×7. Today's 70×7 was on another gym's machine, not comparable. Keep both sets at 110 next time.",
+    "message": "Main gym best is 110×7 (Dec 10), and the e1RM is up over the last 3 sessions (125 → 136 → 128). Keep both sets at 110 rather than dropping the second set to 100.",
     "next": "110 kg × 2×6–8"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Seated Incline Curl (Dumbbell)",
-    "message": "Took the drop: 18×8 and 18×6 today (dumbbells carry over between gyms). Get 9 on both sets at 18, then go back to 20.",
+    "message": "Took the drop: 18×8, 18×6 (dumbbells carry over between gyms). Get 9 on both sets, then go back to 20.",
     "next": "18 kg × 2×8–9"
   },
   {
-    "date": "2026-12-21",
-    "type": "progress",
-    "exercise": "Lateral Raise (Cable)",
-    "message": "Main gym: 7.5×9/8 and 7.5×7. No cuff today, so with a handle keep the hand low and lead with the elbow. Today's 5×10 is above range, so use a heavier weight for that set next time.",
-    "next": "7.5 kg × 2×9 (main gym), then 10 kg"
-  },
-  {
-    "date": "2026-12-21",
-    "type": "progress",
-    "exercise": "Lateral Raise (Dumbbell)",
-    "message": "12 kg × 6–7 plus drop sets, e1RM inching up (14.4 → 14.8). Not done since Dec 7: pick dumbbell or cable laterals on Shoulders day and stick with it.",
-    "next": "12 kg × 2×7–9 (+ drop set)"
-  },
-  {
-    "date": "2026-12-21",
-    "type": "progress",
-    "exercise": "Low Cable Fly Crossovers",
-    "message": "Main gym: 20×7/7 and 20×8/6, e1RM holding at ~25. Today's 12.5/10 kg was another gym's cable stack. Push both sets to 8–9 at 20 before going up.",
-    "next": "20 kg × 2×8–9"
-  },
-  {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "stuck",
     "exercise": "Hammer Curl (Dumbbell)",
-    "message": "24×6–7 for 4 sessions, then 24×4 today (e1RM 29.6 → 27.2). Today's 22×7 was a good move: stay there and build back to 24.",
+    "message": "24×6–7 for weeks, then 24×4 last session (e1RM 29.6 → 27.2). Stay at 22 and build back to 24.",
     "next": "22 kg × 2×8–9"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
+    "type": "progress",
+    "exercise": "Lateral Raise (Cable)",
+    "message": "Main gym: 7.5×9/8 and 7.5×7. Without a cuff, keep the hand low and lead with the elbow. Get 9 on both sets, then go to 10 kg.",
+    "next": "7.5 kg × 2×9 (main gym), then 10 kg"
+  },
+  {
+    "date": "2026-12-22",
+    "type": "progress",
+    "exercise": "Lateral Raise (Dumbbell)",
+    "message": "12 kg × 6–7 plus drop sets, e1RM inching up (14.4 → 14.8), but not done since Dec 7. Pick dumbbell or cable laterals for Shoulders day and stick with one.",
+    "next": "12 kg × 2×7–9 (+ drop set)"
+  },
+  {
+    "date": "2026-12-22",
+    "type": "progress",
+    "exercise": "Low Cable Fly Crossovers",
+    "message": "Main gym: 20×7/7 last time, e1RM holding at ~25. The 12.5/10 kg in Lithuania was a different cable stack. Push both sets to 8–9 at 20.",
+    "next": "20 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Butterfly (Pec Deck)",
-    "message": "New today in Lithuania: 80×7, 80×6, right in range. Machine weight is specific to that gym.",
+    "message": "Lithuania only: 80×7, 80×6, right in range. This weight only applies on that machine.",
     "next": "80 kg × 2×8–9 (same gym)"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Cable Crunch",
-    "message": "Good to see abs added: 35×9, 35×8 today. Keep it in the plan at the main gym too, on any upper day; start around 35 kg and find a 7–9 rep weight.",
+    "message": "35×9, 35×8, good to have abs in. Keep it on an upper day at the main gym too.",
     "next": "35 kg × 2×9, then 37.5 kg"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Incline Bench Press (Smith Machine)",
-    "message": "70×7/7 then 70×8/7, e1RM up 86 → 89. Not done since Dec 11, so get it back in on Chest and back day.",
+    "message": "70×7/7, then 70×8/7, e1RM up 86 → 89. Not done since Dec 11, so get it back in on Chest and back day.",
     "next": "70 kg × 2×8–9, then 72.5 kg"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Overhead Triceps Extension (Cable)",
-    "message": "Dropped to 37.5 as planned and got 7/7 (Dec 15). Build to 9s, then back to 40.",
+    "message": "Took the drop to 37.5 and got 7/7 (Dec 15). Build to 9s, then go back to 40.",
     "next": "37.5 kg × 2×8–9"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "stuck",
     "exercise": "Pull Up (Weighted)",
-    "message": "+15 kg × 6/4–5 for 4 sessions, e1RM stuck at 18 (~4 sets/week). Drop one step and own the reps.",
+    "message": "+15 kg × 5–6 for 7 sessions, e1RM stuck at 17.5–18 (~4 sets/week). Today's reps were cleaner, which is great. Now take the small drop so both sets reach 8–9.",
     "next": "+12.5 kg × 2×8–9"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "stuck",
     "exercise": "Rope Cable Curl",
-    "message": "40×5 → 35×7/4, and the e1RM has gone down (46.7 → 43.2). The second set fell under 5 reps, so drop one cable step.",
+    "message": "40×5 → 35×7/4, e1RM down (46.7 → 43.2), and not done since Dec 10. Drop one cable step.",
     "next": "32.5 kg × 2×8–9"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
+    "type": "progress",
+    "exercise": "Seal Row (Barbell)",
+    "message": "New today: 60×10 was too light (above range), but 70×7 is spot on. Barbell weights carry over, so use 70 for both sets.",
+    "next": "70 kg × 2×8–9"
+  },
+  {
+    "date": "2026-12-22",
+    "type": "progress",
+    "exercise": "Seated Cable Row - V Grip (Cable)",
+    "message": "Lithuania cable: 70×7, 70×6, in range. That stack isn't comparable to your main gym.",
+    "next": "70 kg × 2×8–9 (same gym)"
+  },
+  {
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Seated Row (Machine)",
-    "message": "Best is 120×7/6 (Dec 11). Dec 15 was 110×8/7, building toward 9s as planned. Once both sets hit 9 at 110, go back to 120.",
+    "message": "Best is 120×7/6 (Dec 11); Dec 15 was 110×8/7, building toward 9s. Once both sets hit 9 at 110, go back to 120.",
     "next": "110 kg × 2×9"
   },
   {
-    "date": "2026-12-21",
-    "type": "progress",
+    "date": "2026-12-22",
+    "type": "stuck",
     "exercise": "Single Arm Triceps Pushdown (Cable)",
-    "message": "25×8/7 (Dec 10), then 25×5 + 22.5×9 (Dec 15). Keep both sets at 25 rather than dropping the second set.",
-    "next": "25 kg × 2×6–8"
+    "message": "25 kg keeps landing at 5 reps (25×8/7 → 25×5 → 25×5), with no e1RM gain over the last 3 sessions. You already get 9 at 22.5, so stay there for both sets, then go back to 25.",
+    "next": "22.5 kg × 2×9, then 25 kg"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
+    "type": "progress",
+    "exercise": "Triceps Pressdown",
+    "message": "New today in Lithuania: 35×10 (above range), then 40×6. Start at 40 for both sets on that stack.",
+    "next": "40 kg × 2×7–9 (same gym)"
+  },
+  {
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Squat (Barbell)",
-    "message": "e1RM climbing (147 → 152 → 156), but the second set at 130 fell to 3 reps, and there's been no squat since Dec 9. Use 120 for the back-off set.",
+    "message": "e1RM was climbing (147 → 152 → 156), but there's been no squat since Dec 9 and the second set at 130 fell to 3 reps. Get legs back in this week and use 120 for the back-off set.",
     "next": "130 kg × 6–7, then 120 kg × 7–9"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "progress",
     "exercise": "Straight Bar Over Head Tricep",
     "message": "The form change is paying off: 37.5×9/7 (Dec 10). Get 9 on both sets, then go to 40.",
     "next": "37.5 kg × 2×8–9, then 40 kg"
   },
   {
-    "date": "2026-12-21",
-    "type": "stuck",
+    "date": "2026-12-22",
+    "type": "swap",
     "exercise": "T Bar Row",
-    "message": "e1RM flat at 74–78 for 5 sessions; 60×7/5 last time even after the drop. Stay at 60 (no further drop), pause 1 s at the chest. If it's still under 7 next time, swap to Chest Supported Row (Machine).",
-    "next": "60 kg × 2×8–9"
+    "message": "e1RM flat at 74–78 for 5 sessions, and 60×7/5 even after the drop. Swap it for Seal Row (Barbell), which went 70×7 today. It's chest-supported, so your back does the work with no hip drive.",
+    "next": "Seal Row (Barbell) 70 kg × 2×8–9 on Chest and back"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "note",
-    "exercise": "Lithuania workout",
-    "message": "Machine and cable weights from today aren't comparable with your main gym. Add \"@lithuania\" to the workout description in Hevy so ARISE keeps them separate; dumbbell numbers still carry over."
+    "exercise": "Lithuania workouts",
+    "message": "Your Dec 21–22 sessions were at a different gym. Add \"@lithuania\" to the workout description in Hevy so ARISE keeps machine and cable numbers separate; dumbbell, barbell and pull-up numbers still carry over."
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "add",
     "exercise": "Lying Leg Curl (Machine)",
-    "message": "Hamstrings have had zero direct work since October, and squats are the only leg training (~2 sets/week).",
+    "message": "Hamstrings have had no direct work since October, and squats (~2 sets/week) are your only leg training.",
     "next": "3×6–9 on Morning workout (squat day)"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "add",
     "exercise": "Single Leg Standing Calf Raise (Dumbbell)",
-    "message": "No calf work in the last 4 weeks. Add it after squats with a 1 s pause at the bottom.",
+    "message": "No calf work in the last 4 weeks. Add it after squats, with a 1 s pause at the bottom.",
     "next": "3×7–9 each leg on Morning workout"
   },
   {
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "type": "add",
     "exercise": "Rear Delt Reverse Fly (Cable)",
-    "message": "No rear-delt work since Chest Supported Y Raise on Dec 1. Add it for shoulder size and balance with all the pressing.",
+    "message": "No rear-delt work since Chest Supported Y Raise on Dec 1. It adds shoulder size and balances out all the pressing.",
     "next": "2×7–9 on Shoulders and arms"
   }
 ]
