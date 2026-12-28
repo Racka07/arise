@@ -24928,5 +24928,224 @@
         ]
       }
     ]
+  },
+  {
+    "id": "643dd99e-9f25-4b3e-aca4-f6724ebce004",
+    "title": "Any time fitness good workout but hot af good to be back",
+    "routine_id": null,
+    "description": "",
+    "start_time": "2026-12-28T12:15:51+00:00",
+    "end_time": "2026-12-28T13:09:12+00:00",
+    "updated_at": "2026-12-28T13:09:32.148Z",
+    "created_at": "2026-12-28T13:09:32.148Z",
+    "exercises": [
+      {
+        "index": 0,
+        "title": "Chest Press (Machine)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "7EB3F7C3",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 100,
+            "reps": 8,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 100,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "title": "Shoulder Press (Machine Plates)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "059E835D",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 80,
+            "reps": 10,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 90,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Seated Incline Curl (Dumbbell)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "8BAB2735",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 20,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 20,
+            "reps": 5,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Lateral Raise (Cable)",
+        "notes": "Cuff new gym\n\nThe weights are werid so predicting this is the weight",
+        "pinned_notes": [
+          {
+            "id": "47f784e6-1de7-4a62-94c1-3f06df7ead81",
+            "content": "Cuff new gym",
+            "created_at": "2026-12-28T12:44:33.924Z"
+          },
+          {
+            "id": "6f7e5fef-6b4d-4893-af9e-d6231600aa18",
+            "content": "The weights are werid so predicting this is the weight",
+            "created_at": "2026-12-28T12:55:33.979Z"
+          }
+        ],
+        "exercise_template_id": "BE289E45",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 9,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 7.5,
+            "reps": 8,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 2,
+            "type": "normal",
+            "weight_kg": 7.5,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Low Cable Fly Crossovers",
+        "notes": "Predicting aswell",
+        "pinned_notes": [
+          {
+            "id": "53cbdc1c-b537-4ae6-8b08-1acd99039744",
+            "content": "Predicting aswell",
+            "created_at": "2026-12-28T12:56:34.421Z"
+          }
+        ],
+        "exercise_template_id": "293483AD",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 20,
+            "reps": 9,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 20,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Hammer Curl (Dumbbell)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "7E3BC8B6",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 22.5,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 22.5,
+            "reps": 5,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      }
+    ]
   }
 ]
