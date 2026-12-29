@@ -25147,5 +25147,119 @@
         ]
       }
     ]
+  },
+  {
+    "id": "9902b634-ebb2-4233-9625-5234e951885d",
+    "title": "Diff gym weird weights",
+    "routine_id": null,
+    "description": "",
+    "start_time": "2026-12-29T21:08:29+00:00",
+    "end_time": "2026-12-29T21:55:11+00:00",
+    "updated_at": "2026-12-29T21:55:25.650Z",
+    "created_at": "2026-12-29T21:55:25.650Z",
+    "exercises": [
+      {
+        "index": 0,
+        "title": "Pull Up (Weighted)",
+        "notes": "Cleaner reps but the pull up location was ashit",
+        "pinned_notes": [
+          {
+            "id": "5a858827-7882-4e22-84d3-8a87a415a7c3",
+            "content": "Cleaner reps but the pull up location was ashit",
+            "created_at": "2026-12-29T21:15:55.459Z"
+          }
+        ],
+        "exercise_template_id": "729237D1",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 15,
+            "reps": 5,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 10,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "title": "T Bar Row",
+        "notes": "Diff machiene at this gym same thing",
+        "pinned_notes": [
+          {
+            "id": "1af7ad50-b8a7-496d-a570-bbc8bed7ef0a",
+            "content": "Diff machiene at this gym same thing",
+            "created_at": "2026-12-29T21:34:02.574Z"
+          }
+        ],
+        "exercise_template_id": "08A2974E",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 55,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 50,
+            "reps": 8,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Seated Cable Row - V Grip (Cable)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "0393F233",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 77,
+            "reps": 8,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 77,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      }
+    ]
   }
 ]
