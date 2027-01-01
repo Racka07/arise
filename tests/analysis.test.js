@@ -532,3 +532,43 @@ test('obvious typos are ignored', () => {
   assert.equal(dip.metric, 'reps');
   assert.equal(dip.best, 10);
 });
+
+// ---- display helpers --------------------------------------------------------
+test('shortNext keeps the first target from a long coach text', () => {
+  assert.equal(A.shortNext('100 kg × 2×6–8 (away gym); 110 kg × 2×6–8 at main gym'), '100 kg × 2×6–8');
+  assert.equal(A.shortNext('55 kg × 2×8–9 (this gym), or Seal Row 70 kg × 2×8–9'), '55 kg × 2×8–9');
+  assert.equal(A.shortNext('22.5 kg × 2×8–9, then 24 kg'), '22.5 kg × 2×8–9');
+  assert.equal(A.shortNext('+12.5 kg × 2×8–9'), '+12.5 kg × 2×8–9');
+  assert.equal(A.shortNext(null), '');
+});
+
+test('formatTarget: weight × sets×reps', () => {
+  assert.equal(A.formatTarget({ weight: 110, sets: 2, reps: '8–9', source: 'system' }, { metric: 'e1rm', equipment: 'machine' }), '110 kg × 2×8–9');
+  assert.equal(A.formatTarget({ weight: 12.5, sets: 2, reps: '8–9', source: 'system' }, { metric: 'e1rm', equipment: 'bodyweight' }), '+12.5 kg × 2×8–9');
+  assert.equal(A.formatTarget({ weight: 0, sets: 2, reps: '10', source: 'system' }, { metric: 'reps', equipment: 'bodyweight' }), 'BW × 2×10');
+  assert.equal(A.formatTarget({ text: '20 kg × 2×7–9, strict reps', source: 'coach' }, { metric: 'e1rm' }), '20 kg × 2×7–9');
+});
+
+test('trendOf compares the last two sessions', () => {
+  const h = (a, b) => ({ sessions: [{ best: a }, { best: b }] });
+  assert.equal(A.trendOf(h(100, 105)), 'up');
+  assert.equal(A.trendOf(h(100, 95)), 'down');
+  assert.equal(A.trendOf(h(100, 100.5)), 'flat');
+  assert.equal(A.trendOf({ sessions: [{ best: 1 }] }), 'flat');
+});
+
+test('weeklyHardSets buckets working sets by week', () => {
+  const monday = A.weekStart(NOW);
+  const lastWeek = new Date(monday); lastWeek.setDate(lastWeek.getDate() - 5);
+  const w = A.normalizeWorkouts([
+    workout(1, lastWeek.toISOString(), [ex('Bench Press (Barbell)', [set(60, 10, 'warmup'), set(80, 8, 'failure'), set(80, 7, 'failure')])]),
+    workout(2, new Date(monday.getTime() + 3600e3).toISOString(), [ex('Pull Up', [set(null, 8), set(null, 7)])]),
+  ]);
+  const weeks = A.weeklyHardSets(w, 4, NOW);
+  assert.equal(weeks.length, 4);
+  assert.equal(weeks[3].current, true);
+  assert.equal(weeks[3].sets, 2);
+  assert.equal(weeks[2].sets, 2);
+  assert.equal(weeks[2].sessions, 1);
+  assert.equal(weeks[0].sets, 0);
+});

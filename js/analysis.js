@@ -1131,6 +1131,63 @@ export function buildPlan(dayTitle, workouts, histories, messages = [], now = ne
 }
 
 /* ------------------------------------------------------------------ */
+/* Display helpers                                                     */
+/* ------------------------------------------------------------------ */
+
+const compact = (w) => String(Math.round(w * 100) / 100);
+
+/** Coach "next" texts can be long ("100 kg × 2×6–8 (away gym); 110 kg ..."): keep the first target. */
+export function shortNext(text) {
+  if (!text) return '';
+  const cut = String(text).split(/;|,|\(| or /)[0].trim();
+  return cut || String(text).trim();
+}
+
+/**
+ * Compact target text: "110 kg × 2×8–9", "+12.5 kg × 2×8–9" (added load) or "BW × 2×10".
+ * Coach targets are shortened with shortNext().
+ */
+export function formatTarget(target, history) {
+  if (!target) return '';
+  if (target.source === 'coach') return shortNext(target.text);
+  const sets = target.sets > 0 ? `${target.sets}×` : '';
+  if (history && history.metric === 'duration') return target.text;
+  if (!target.weight) return `BW × ${sets}${target.reps}`;
+  const plus = history && history.equipment === 'bodyweight' ? '+' : '';
+  return `${plus}${compact(target.weight)} kg × ${sets}${target.reps}`;
+}
+
+/** Trend of the last session's best vs the one before: 'up' | 'down' | 'flat' (±1%). */
+export function trendOf(history) {
+  const ss = history.sessions;
+  if (ss.length < 2) return 'flat';
+  const a = ss[ss.length - 2].best;
+  const b = ss[ss.length - 1].best;
+  if (!a) return 'flat';
+  const d = (b - a) / a;
+  return d > 0.01 ? 'up' : d < -0.01 ? 'down' : 'flat';
+}
+
+/** Hard sets and sessions per week for the last `weeks` weeks (oldest first, current week last). */
+export function weeklyHardSets(workouts, weeks = 12, now = new Date()) {
+  const cur = weekStart(now);
+  const out = [];
+  for (let i = weeks - 1; i >= 0; i--) {
+    const start = new Date(cur);
+    start.setDate(start.getDate() - 7 * i);
+    out.push({ start, key: dateKey(start), sets: 0, sessions: 0, current: i === 0 });
+  }
+  const byKey = new Map(out.map((w) => [w.key, w]));
+  for (const w of workouts) {
+    const b = byKey.get(weekKey(w.start));
+    if (!b) continue;
+    b.sessions++;
+    for (const e of w.exercises) b.sets += workingSets(e.sets).length;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
 /* Everything at once                                                  */
 /* ------------------------------------------------------------------ */
 

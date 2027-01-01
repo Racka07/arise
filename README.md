@@ -1,6 +1,13 @@
 # ARISE
 
-A personal gym tracker styled as a dark RPG "system window". It reads your Hevy workouts from this repo and turns them into a hunter level, E→S ranks, stat levels, plateau warnings, boss fights (predicted PRs), a record log and weekly reports.
+A personal gym tracker with a clean, minimal dark design. It reads your Hevy workouts from this repo and shows what to lift next: stuck lifts, lifts ready to go up, a next-session target for every exercise, and your weekly volume.
+
+It has four tabs (bottom bar, phone-style):
+
+- **Home**: the top 3 stuck lifts and top 3 lifts ready to go up, each with its next target in bold. Below that, sessions this week (x / goal) and your streak.
+- **Lifts**: a searchable list of every exercise (latest best set and a trend arrow). Tap one to see its target, an e1RM chart, the last 5 sessions and coach messages. **Plan workout** lists targets for a training day.
+- **Progress**: hard sets per week (12 weeks), sets per muscle vs the 6–12 target, and the last 10 PRs. Deload and rep-range warnings only appear when they apply.
+- **Settings**: bodyweight, weekly session goal, gym filter, muscle mapping and data status.
 
 Plain HTML, CSS and JavaScript (ES modules). There is no build step, so GitHub Pages serves the `main` branch directly.
 
@@ -23,20 +30,20 @@ Plain HTML, CSS and JavaScript (ES modules). There is no build step, so GitHub P
    |---|---|---|
    | `stuck` | red | plateau |
    | `progress` | green | keep going |
-   | `up` | purple/gold | move up a weight |
+   | `up` | blue (accent) | move up a weight |
    | `fix`, `swap` | amber | change something |
-   | `add` | blue | new exercise suggestion |
+   | `add` | violet | new exercise suggestion |
    | `note` | grey | anything else (also the default when `type` is missing or unknown) |
 
-   Messages are grouped by type, newest first, on the home screen and on the matching exercise page. The exercise name must match the Hevy title; case is ignored.
+   Each exercise page shows up to 3 of its messages (type badge, message, next target). The exercise name must match the Hevy title; case is ignored.
 
-   `next` is shown as the exercise's **next session target**, replacing the System's own target, when the message is dated on or after the last session of that exercise. `add` messages are listed under **Suggested additions** on the Plan screen.
+   `next` is shown as the exercise's **next session target**, replacing the app's own target, when the message is dated on or after the last session of that exercise. `add` messages are listed under **Suggested additions** on the Plan screen.
 4. **Install as a desktop app.** Open the site in Chrome, then use the install icon in the address bar (or **⋮ → Cast, save and share → Install page as app**).
 
 ### Data loading
 
 - Every time the app opens, it fetches both JSON files fresh with a unique URL and `cache: 'no-store'`. It also re-syncs when you come back to a window left open for 10+ minutes.
-- After each successful load, a copy goes into IndexedDB. That copy is used only when the network fails, and an **OFFLINE** badge appears next to "Last synced".
+- After each successful load, a copy goes into IndexedDB. That copy is used only when the network fails, and an **Offline** label appears next to "Last synced".
 - "Last synced" shows the date of the newest workout in the file.
 - The service worker caches only the app shell (network-first) and never touches `data/`.
 
@@ -46,30 +53,27 @@ Put `@name` anywhere in a Hevy workout description to tag the workout's gym, e.g
 
 - **Machine, cable and Smith exercises** (and other fixed equipment such as leg press, pulldowns, pec deck and pushdowns) are tracked **per gym**, with their own PRs, plateaus and ranks. Weights on different machines are not comparable.
 - **Barbell, dumbbell and bodyweight** exercises are combined across gyms.
-- Once you have more than one gym, a gym filter appears on the dashboard, exercises, stats and report pages.
+- Pick a gym under **Settings → Gym** to filter Home, Lifts and Progress.
 
-## How the System scores you
+## How it works
 
 | Feature | Rule |
 |---|---|
-| **XP / level** | XP = total volume (kg × reps, non-warmup) + quest XP. Level *n* needs 5,000 × (n−1)² XP. |
 | **Est. 1RM** | Epley: `weight × (1 + reps/30)` (a single is its own 1RM). Bodyweight moves use best reps. |
-| **Ranks E→S** | Best est. 1RM ÷ bodyweight (setting, default 90 kg) against per-lift standards. The main lifts are bench, squat, deadlift, OHP and barbell row. Some machines and variations also have named standards. **Every other exercise gets an estimated rank** from its main muscle, movement (compound or isolation) and equipment, e.g. a dumbbell biceps curl is judged per dumbbell. Weighted pull-ups and dips are judged on bodyweight + load, and bodyweight moves on reps. Cardio and timed holds are not ranked. Your hunter rank is the average of your main-lift ranks. |
+| **Ranks E→S** | Best est. 1RM ÷ bodyweight (setting, default 90 kg) against per-lift standards. The main lifts are bench, squat, deadlift, OHP and barbell row. Some machines and variations also have named standards. **Every other exercise gets an estimated rank** from its main muscle, movement (compound or isolation) and equipment, e.g. a dumbbell biceps curl is judged per dumbbell. Weighted pull-ups and dips are judged on bodyweight + load, and bodyweight moves on reps. Cardio and timed holds are not ranked. Shown as a small pill on the exercise page. |
 | **Typos** | A weighted set with more than 50 reps, or an e1RM above 1.75× the exercise's median (6+ sets of history), is treated as a logging typo. It's ignored in PRs, plateaus, targets and ranks, and struck through in the set history. |
-| **Stats** | CHEST, SHOULDERS, BACK, ARMS, LEGS, CORE. Each week adds up to 25 hard sets of points per stat, and level = ⌊√(points/4)⌋ + 1. |
-| **Muscle mapping** | Exercise titles are mapped automatically: primary muscles get 1 set, secondary muscles get ½. On **Stats → Muscle mapping** you can fix any exercise, and unknown ones are listed first. Your edits are saved in localStorage. |
+| **Muscle mapping** | Exercise titles are mapped automatically: primary muscles get 1 set, secondary muscles get ½. On **Settings → Muscle mapping** you can fix any exercise, and unknown ones are listed first. Your edits are saved in localStorage. |
 | **Weekly scan** | Hard sets per muscle over the last 7 days vs a **6–12** target (2 sets to failure per exercise). Every set except a warmup counts as a hard set, including failure and drop sets. Low muscles are flagged, and anything over 12 is marked high. |
 | **Rep range** | Target is **5–9 reps for every exercise**. Warns when fewer than half of your sets in the last 4 weeks are in 5–9 (drop sets aren't counted). The warning says whether you're going too heavy or too light. |
 | **Next session target** | Double progression, per exercise. Same weight with one more rep (on your weakest set) until every set hits 9 → then **one weight step up** for 5–6 reps. Under 5 reps → one step lighter. Back after 6+ weeks → one step lighter to ease in. Drop sets and lighter back-off sets are ignored when choosing the weight. |
 | **STUCK** | No new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks). The fix is always **one small step down** (about 5–10%: 120 → 110, 25 → 22.5), then build back up from 8–9 reps. It never suggests a big drop. |
 | **Weight steps** | The step is the biggest usual increment that is at most ~10% of the weight: barbell 2.5/5/10, dumbbell 2.5 (or 2 / 1 for 12 kg-style racks), machine/cable 1/2.5/5/10, plates on weighted dips and pull-ups 2.5/5. A weight you've already logged on that exercise nearby wins, because your gym actually has it. |
 | **Today's plan** | Pick a training day (your workout titles, e.g. "Back and tri"). Every exercise from your last session of that day is listed in order, with its target, and coach `add` suggestions come after. By default it picks the day you did longest ago among recent days (Hevy's generic "Morning workout" names are skipped). |
-| **Boss fight** | A linear trend over the last 6 sessions predicts a PR next session. The card shows a target set that beats your record. |
-| **Records** | Every session that beats the previous best. New records, level-ups, rank-ups and stat-ups each get a level-up screen. |
-| **Streak / deload** | Streak = consecutive weeks (Mon–Sun) with 3+ sessions. A deload warning appears after 6 weeks of training with no record. |
-| **Daily quests** | Editable, reset daily, and give XP when ticked. Saved in localStorage. |
+| **Hard sets per week** | Every non-warmup set, per Mon–Sun week, last 12 weeks. The current week is drawn lighter. |
+| **Recent PRs** | The last 10 sessions that beat the previous best. |
+| **Streak / deload** | Streak = consecutive weeks (Mon–Sun) that reached your weekly session goal (Settings, default 4). This week counts once it reaches the goal. A deload warning appears after 6 weeks of training with no record. |
 
-Animations are disabled when the OS asks for reduced motion. Sounds are synthesised with WebAudio and can be turned off in Settings.
+Animations are disabled when the OS asks for reduced motion.
 
 ## Development
 
@@ -82,7 +86,7 @@ npm test                      # node --test, no dependencies (Node 18+)
 ```
 
 - `js/analysis.js` holds all analysis logic (1RM, PRs, plateaus, bosses, volume, ranks, muscle mapping, stats, gym split, streak, deload, weekly report). It is made of pure functions and covered by `tests/analysis.test.js`.
-- `js/app.js` is the UI: data loading, routing, views, charts, level-up overlay and storage.
+- `js/app.js` is the UI: data loading, routing, views, charts and storage.
 - `css/style.css` is the theme. `sw.js` and `manifest.json` make it a PWA.
 
 The data files `data/hevy_workouts.json` and `data/coach.json` are written by the nightly job. Don't edit them by hand in a PR.
