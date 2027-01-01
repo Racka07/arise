@@ -234,3 +234,77 @@ select.select { background: var(--card); border: 0; border-radius: var(--radius-
 
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 details.all-map > summary::-webkit-details-marker { display: none; }
+
+/* ---------- status pills (Improving / Keep / Drop) ---------- */
+.st {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 2px 8px 2px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--sc);
+  background: color-mix(in srgb, var(--sc) 14%, transparent);
+}
+.st::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st-drop { --sc: var(--bad); }
+.st-keep { --sc: var(--warn); }
+.st-improving { --sc: var(--good); }
+.target.t-drop { color: var(--bad); }
+.target.t-improving { color: var(--good); }
+.target.t-keep { color: var(--text); }
+
+/* ---------- home ---------- */
+.home-head { margin-bottom: 12px; }
+.home-head h1 { font-size: 22px; line-height: 1.25; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 16px; }
+.days a {
+  position: relative; text-align: center; padding: 7px 0; border-radius: 10px; background: var(--card);
+  color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.days a.rest { color: var(--dim); }
+.days a.on { background: var(--text); color: var(--bg); }
+.days a.today::after {
+  content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent);
+}
+.day-row { display: block; padding: 11px 16px; }
+.day-row .r1, .day-row .r2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.day-row .r1 .name { min-width: 0; }
+.day-row .r2 { margin-top: 3px; align-items: baseline; }
+.day-row .r2 .line { flex: 1; min-width: 0; margin: 0; }
+.day-row .target { font-size: 15px; flex-shrink: 0; }
+.strip { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: var(--radius); padding: 12px 16px; font-size: 14px; }
+.strip .k { color: var(--muted); font-size: 13px; }
+.strip b { font-size: 17px; }
+.strip b small { color: var(--muted); font-size: 13px; font-weight: 500; }
+.strip .dots { display: flex; gap: 4px; margin: 0 0 0 4px; width: 60px; }
+.strip .dots i { height: 4px; }
+.card.rest h2 { font-size: 20px; margin-bottom: 4px; }
+
+/* ---------- progress ---------- */
+.select-inline { background: var(--card-2); padding: 10px 12px; font-weight: 600; }
+.trend-chips { display: flex; gap: 8px; margin: 12px 0 8px; }
+.tc { display: flex; flex-direction: column; padding: 6px 12px; border-radius: 10px; background: var(--card-2); font-weight: 700; font-size: 16px; }
+.tc small { color: var(--muted); font-weight: 500; font-size: 11px; }
+.tc.up { color: var(--good); }
+.tc.down { color: var(--bad); }
+.tc.flat { color: var(--text); }
+.hbar { display: block; padding: 7px 0; }
+.hbar .r1 { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.hbar .name { font-weight: 500; }
+.hbar .n { font-weight: 600; flex-shrink: 0; }
+.hbar .n.good { color: var(--good); }
+.hbar .n.bad { color: var(--bad); }
+.hbar .track { height: 6px; margin-top: 6px; background: var(--card-2); border-radius: 3px; overflow: hidden; }
+.hbar .fill { height: 100%; border-radius: 3px; min-width: 4px; }
+.hbar .fill.good { background: var(--good); }
+.hbar .fill.bad { background: var(--bad); }
+.chart .goal { stroke: var(--good); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.7; }
+.chart .goal-t { fill: var(--good); font: 600 11px var(--font); }
+.chart .best { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.chart .best-t { fill: var(--text); font: 600 11px var(--font); }
+.chart .dot { fill: var(--accent); opacity: 0.45; }
+.chart .line { stroke-width: 1.75; }
+.bw-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.bw-form input { background: var(--card-2); border: 0; border-radius: 8px; padding: 7px 10px; font-size: 16px; color-scheme: dark; }
+.bw-form input[type='number'] { width: 80px; }
+.bw-form input[type='date'] { width: 150px; }
+.bw-form input:focus { outline: 2px solid var(--accent); }
+.bw-form label.btn { cursor: pointer; }
+.flash { margin-top: 8px; color: var(--good); font-size: 13px; }
+.card .btn:not(.primary) { background: var(--card-2); }

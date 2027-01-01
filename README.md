@@ -4,10 +4,10 @@ A personal gym tracker with a clean, minimal dark design. It reads your Hevy wor
 
 It has four tabs (bottom bar, phone-style):
 
-- **Home**: the top 3 stuck lifts and top 3 lifts ready to go up, each with its next target in bold. Below that, sessions this week (x / goal) and your streak.
+- **Home = today's workout**, picked by weekday from your split (e.g. "Monday · Chest, Shoulders, Biceps"). Every lift you usually do that day shows last session's sets, the next target in bold and a status pill: **Drop** (red), **Keep** (yellow) or **Improving** (green), sorted red first. The M–S row previews other days. On a rest day it shows "Rest day" and the week ahead with each day's muscles and main lifts.
 - **Lifts**: a searchable list of every exercise (latest best set and a trend arrow). Tap one to see its target, an e1RM chart, the last 5 sessions and coach messages. **Plan workout** lists targets for a training day.
-- **Progress**: hard sets per week (12 weeks), sets per muscle vs the 6–12 target, and the last 10 PRs. Deload and rep-range warnings only appear when they apply.
-- **Settings**: bodyweight, weekly session goal, gym filter, muscle mapping and data status.
+- **Progress**: pick any exercise for its e1RM chart (best set marked, % change over 4 and 12 weeks), biggest improvers (top 5 by % over 4 weeks), stalled lifts, sets per muscle vs the 6–12 target, bodyweight vs your goal (92 kg by default), and the last 10 PRs.
+- **Settings**: weekly split, bodyweight and goal, weekly session goal, gym filter, muscle mapping and data status.
 
 Plain HTML, CSS and JavaScript (ES modules). There is no build step, so GitHub Pages serves the `main` branch directly.
 
@@ -69,7 +69,11 @@ Put `@name` anywhere in a Hevy workout description to tag the workout's gym, e.g
 | **STUCK** | No new best in the last 3 sessions (needs 4+ sessions, trained in the last 6 weeks). The fix is always **one small step down** (about 5–10%: 120 → 110, 25 → 22.5), then build back up from 8–9 reps. It never suggests a big drop. |
 | **Weight steps** | The step is the biggest usual increment that is at most ~10% of the weight: barbell 2.5/5/10, dumbbell 2.5 (or 2 / 1 for 12 kg-style racks), machine/cable 1/2.5/5/10, plates on weighted dips and pull-ups 2.5/5. A weight you've already logged on that exercise nearby wins, because your gym actually has it. |
 | **Today's plan** | Pick a training day (your workout titles, e.g. "Back and tri"). Every exercise from your last session of that day is listed in order, with its target, and coach `add` suggestions come after. By default it picks the day you did longest ago among recent days (Hevy's generic "Morning workout" names are skipped). |
-| **Hard sets per week** | Every non-warmup set, per Mon–Sun week, last 12 weeks. The current week is drawn lighter. |
+| **Weekly split** | Default: Mon Chest/Shoulders/Biceps, Tue Back/Triceps, Wed Legs, Thu Arms/Shoulders, Fri Chest/Back, weekend rest. Edit it in Settings. A lift belongs to a day when one of its muscles (Muscle mapping) is in that day's groups **and** you did it on that weekday at least twice in the last 12 weeks (or in the latest session on that weekday). Variants such as "Lateral Raise (Dumbbell)" and "(Cable)" show once, as the one you did last. A day with no history on its weekday lists the lifts that mainly train its muscles. |
+| **Status pill** | **Drop**: stuck 3+ sessions or under 5 reps last time, so take one small step down. **Improving**: e1RM up ≥1% over the last 3 sessions (and the last one not lower), or all sets hit 9, so go up or push for reps. **Keep**: anything else, so same weight and beat the reps. A fresh coach message wins (coach `stuck` → Drop, `up` → Improving). |
+| **Trend %** | Best e1RM of the last 2 weeks vs the best of the 2 weeks ending 4 (or 12) weeks ago. If the lift hasn't been trained lately, it's measured up to its last session. |
+| **Improvers / stalled** | Improvers: the top 5 lifts by 4-week trend %. Stalled: lifts still trained in the last 3 weeks whose best was set 3+ weeks ago, with at least 2 sessions since. |
+| **Bodyweight** | Add a weigh-in on the Progress tab or import a CSV (MacroFactor export or any file with a date and a weight column; scale weight is preferred over trend weight, and lb is converted). Stored on this device only. The latest entry is also used as the bodyweight for ranks. |
 | **Recent PRs** | The last 10 sessions that beat the previous best. |
 | **Streak / deload** | Streak = consecutive weeks (Mon–Sun) that reached your weekly session goal (Settings, default 4). This week counts once it reaches the goal. A deload warning appears after 6 weeks of training with no record. |
 

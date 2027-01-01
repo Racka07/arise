@@ -572,3 +572,119 @@ test('weeklyHardSets buckets working sets by week', () => {
   assert.equal(weeks[2].sessions, 1);
   assert.equal(weeks[0].sets, 0);
 });
+
+// ---- weekly split ---------------------------------------------------------
+/** A workout on a given weekday, `weeksAgo` weeks back from the Saturday NOW (local time). */
+function onWeekday(id, weekday, weeksAgo, exercises) {
+  const d = new Date(NOW);
+  d.setDate(d.getDate() - ((d.getDay() - weekday + 7) % 7) - 7 * weeksAgo);
+  d.setHours(10, 0, 0, 0);
+  return workout(id, d.toISOString(), exercises);
+}
+
+test('normalizeSplit fills missing days and drops unknown groups', () => {
+  const s = A.normalizeSplit({ 1: ['chest', 'nope'], 3: [] });
+  assert.deepEqual(s[1], ['chest']);
+  assert.deepEqual(s[3], []);
+  assert.deepEqual(s[2], A.DEFAULT_SPLIT[2]);
+  assert.equal(A.splitLabel(['arms', 'shoulders']), 'Arms, Shoulders');
+});
+
+test('dayExercises: by weekday and muscle group, variants collapse, one-offs skipped', () => {
+  const raw = [];
+  for (let w = 0; w < 4; w++) {
+    raw.push(onWeekday('m' + w, 1, w, [
+      ex('Chest Press (Machine)', [set(100, 8)]),
+      ex(w < 2 ? 'Lateral Raise (Cable)' : 'Lateral Raise (Dumbbell)', [set(10, 8)]),
+      ex('Hammer Curl (Dumbbell)', [set(20, 8)]),
+      ...(w === 2 ? [ex('Squat (Barbell)', [set(100, 5)])] : []), // legs on a Monday once: wrong group
+    ]));
+  }
+  raw.push(onWeekday('m9', 1, 3, [ex('Seated Row (Machine)', [set(80, 8)])])); // back on Monday: not in the split
+  raw.push(onWeekday('t1', 2, 0, [ex('Pull Up (Weighted)', [set(10, 6)]), ex('Triceps Pushdown (Cable)', [set(30, 8)])]));
+  const ws = A.normalizeWorkouts(raw);
+  const hs = A.buildExerciseHistories(ws);
+  const mon = A.dayExercises(ws, hs, 1, ['chest', 'shoulders', 'biceps'], { now: new Date(NOW) }).map((x) => x.history.title);
+  assert.deepEqual(mon, ['Chest Press (Machine)', 'Lateral Raise (Cable)', 'Hammer Curl (Dumbbell)']);
+  const tue = A.dayExercises(ws, hs, 2, ['back', 'triceps'], { now: new Date(NOW) }).map((x) => x.history.title);
+  assert.deepEqual(tue, ['Pull Up (Weighted)', 'Triceps Pushdown (Cable)']); // only one Tuesday → all of it
+  // A split day with no history on that weekday falls back to matching exercises.
+  const thu = A.dayExercises(ws, hs, 4, ['biceps'], { now: new Date(NOW) }).map((x) => x.history.title);
+  assert.deepEqual(thu, ['Hammer Curl (Dumbbell)']);
+  const week = A.weekPlan(ws, hs, A.DEFAULT_SPLIT, { now: new Date(NOW) });
+  assert.equal(week.length, 7);
+  assert.ok(week[0].rest && week[6].rest);
+  assert.equal(week[1].label, 'Chest, Shoulders, Biceps');
+});
+
+test('liftStatus: drop when stuck or under 5, improving when e1RM climbs, coach wins', () => {
+  const h = (bests) => ({ sessions: bests.map((b) => ({ best: b })) });
+  assert.equal(A.liftStatus(h([100, 100, 100]), { kind: 'stuck', source: 'system' }), 'drop');
+  assert.equal(A.liftStatus(h([100, 101, 103]), { kind: 'fix', source: 'system' }), 'drop');
+  assert.equal(A.liftStatus(h([100, 101, 103]), { kind: 'progress', source: 'system' }), 'improving');
+  assert.equal(A.liftStatus(h([100, 104, 102]), { kind: 'progress', source: 'system' }), 'keep'); // last one dipped
+  assert.equal(A.liftStatus(h([100, 100, 100.5]), { kind: 'progress', source: 'system' }), 'keep'); // < 1%
+  assert.equal(A.liftStatus(h([100]), { kind: 'up', source: 'system' }), 'improving');
+  assert.equal(A.liftStatus(h([100, 110, 120]), { kind: 'stuck', source: 'coach', system: { kind: 'progress' } }), 'drop');
+  assert.equal(A.liftStatus(h([100, 100, 100]), { kind: 'progress', source: 'coach', system: { kind: 'stuck' } }), 'keep');
+  assert.equal(A.liftStatus(h([100, 100, 100]), { kind: 'up', source: 'coach', system: { kind: 'stuck' } }), 'improving');
+});
+
+test('lastSetsText: compact working sets, drop sets left out', () => {
+  const ws = A.normalizeWorkouts([
+    workout(1, daysAgo(1), [
+      ex('Chest Press (Machine)', [set(50, 12, 'warmup'), set(120, 6), set(110, 7), set(80, 10, 'dropset')]),
+      ex('Pull Up (Weighted)', [set(15, 5), set(10, 6)]),
+      ex('Pull Up', [set(0, 12)]),
+    ]),
+  ]);
+  const hs = A.buildExerciseHistories(ws);
+  assert.equal(A.lastSetsText(hs.get('Chest Press (Machine) @main')), '120×6, 110×7');
+  assert.equal(A.lastSetsText(hs.get('Pull Up (Weighted)')), '+15×5, +10×6');
+  assert.equal(A.lastSetsText(hs.get('Pull Up')), 'BW×12');
+});
+
+test('trendPct, biggestImprovers and stalledLifts', () => {
+  const at = (title, pts) => pts.map(([ago, w], i) => workout(title + i, daysAgo(ago), [ex(title, [set(w, 8)])]));
+  const ws = A.normalizeWorkouts([
+    ...at('Leg Press (Machine)', [[90, 100], [35, 100], [28, 104], [3, 110]]), // +5.8% in 4 wk, +10% in 12 wk
+    ...at('Bench Press (Barbell)', [[50, 80], [35, 90], [21, 88], [10, 89], [2, 89]]), // best 5 weeks ago
+    ...at('Squat (Barbell)', [[60, 100], [30, 100]]), // not trained lately
+  ]);
+  const hs = A.buildExerciseHistories(ws);
+  const now = new Date(NOW);
+  const lp = [...hs.values()].find((h) => h.title === 'Leg Press (Machine)');
+  assert.equal(A.trendPct(lp, 4, now), 5.8);
+  assert.equal(A.trendPct(lp, 12, now), 10);
+  assert.equal(A.trendPct(hs.get('Squat (Barbell)'), 4, now), null);
+  const imp = A.biggestImprovers(hs, now);
+  assert.equal(imp[0].history.title, 'Leg Press (Machine)');
+  assert.ok(!imp.some((x) => x.history.title === 'Squat (Barbell)'));
+  const st = A.stalledLifts(hs, now);
+  assert.deepEqual(st.map((x) => [x.history.title, x.weeks]), [['Bench Press (Barbell)', 5]]);
+  assert.equal(A.bestSession(hs.get('Bench Press (Barbell)')).best, hs.get('Bench Press (Barbell)').best);
+});
+
+test('parseBodyweightCSV: MacroFactor-style, US / day-first dates, lb, semicolons', () => {
+  const mf = 'Date,Trend Weight (kg),Weight (kg),Calories\n2026-12-01,90.1,90.4,2800\n2026-12-02,90.2,,2900\n2026-12-03,90.2,89.9,3000\n';
+  assert.deepEqual(A.parseBodyweightCSV(mf), [{ date: '2026-12-01', kg: 90.4 }, { date: '2026-12-03', kg: 89.9 }]);
+  const us = 'date,weight (lbs)\n12/31/2026,200\n1/2/2027,201';
+  assert.deepEqual(A.parseBodyweightCSV(us), [{ date: '2026-12-31', kg: 90.7 }, { date: '2027-01-02', kg: 91.2 }]);
+  const eu = 'Date;Body weight\n31/12/2026;"90,5"\n02/01/2027;91';
+  assert.deepEqual(A.parseBodyweightCSV(eu), [{ date: '2026-12-31', kg: 90.5 }, { date: '2027-01-02', kg: 91 }]);
+  assert.deepEqual(A.parseBodyweightCSV('2026-12-01,90\n2026-12-02,abc\n'), [{ date: '2026-12-01', kg: 90 }]);
+  assert.deepEqual(A.parseBodyweightCSV(''), []);
+  const merged = A.mergeBodyweight([{ date: '2026-12-02', kg: 90 }, { date: '2026-12-01', kg: 89 }], [{ date: '2026-12-02', kg: 91 }, { date: 'bad', kg: 1 }]);
+  assert.deepEqual(merged, [{ date: '2026-12-01', kg: 89 }, { date: '2026-12-02', kg: 91 }]);
+});
+
+test('dayExercises: a new split day with old, unrelated history on that weekday still gets lifts', () => {
+  const ws = A.normalizeWorkouts([
+    onWeekday('s1', 6, 30, [ex('Bench Press (Barbell)', [set(80, 8)])]), // a Saturday long ago
+    onWeekday('w1', 3, 1, [ex('Squat (Barbell)', [set(100, 5)])]),
+    onWeekday('w2', 3, 0, [ex('Squat (Barbell)', [set(100, 6)]), ex('Leg Curl (Machine)', [set(50, 8)])]),
+  ]);
+  const hs = A.buildExerciseHistories(ws);
+  const sat = A.dayExercises(ws, hs, 6, ['legs'], { now: new Date(NOW) }).map((x) => x.history.title);
+  assert.deepEqual(sat, ['Squat (Barbell)', 'Leg Curl (Machine)']);
+});

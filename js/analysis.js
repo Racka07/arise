@@ -1188,6 +1188,338 @@ export function weeklyHardSets(workouts, weeks = 12, now = new Date()) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Weekly split                                                        */
+/* ------------------------------------------------------------------ */
+
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Muscle groups you can put on a split day, and the muscles each one covers. */
+export const SPLIT_GROUPS = {
+  chest: { label: 'Chest', muscles: ['chest'] },
+  shoulders: { label: 'Shoulders', muscles: ['front_delts', 'side_delts', 'rear_delts'] },
+  back: { label: 'Back', muscles: ['lats', 'upper_back', 'lower_back'] },
+  biceps: { label: 'Biceps', muscles: ['biceps', 'forearms'] },
+  triceps: { label: 'Triceps', muscles: ['triceps'] },
+  arms: { label: 'Arms', muscles: ['biceps', 'triceps', 'forearms'] },
+  legs: { label: 'Legs', muscles: ['quads', 'hamstrings', 'glutes', 'adductors', 'calves'] },
+  core: { label: 'Core', muscles: ['abs', 'obliques'] },
+};
+
+/** Default split, indexed by JS weekday (0 = Sunday). An empty day is a rest day. */
+export const DEFAULT_SPLIT = {
+  0: [],
+  1: ['chest', 'shoulders', 'biceps'],
+  2: ['back', 'triceps'],
+  3: ['legs'],
+  4: ['arms', 'shoulders'],
+  5: ['chest', 'back'],
+  6: [],
+};
+
+/** Clean a stored split: every weekday present, only known groups. */
+export function normalizeSplit(split) {
+  const out = {};
+  for (let d = 0; d < 7; d++) {
+    const g = split && Array.isArray(split[d]) ? split[d] : DEFAULT_SPLIT[d];
+    out[d] = [...new Set(g.filter((x) => SPLIT_GROUPS[x]))];
+  }
+  return out;
+}
+
+export function splitLabel(groups) {
+  return (groups || []).map((g) => SPLIT_GROUPS[g].label).join(', ');
+}
+
+function splitMuscles(groups) {
+  return new Set((groups || []).flatMap((g) => (SPLIT_GROUPS[g] ? SPLIT_GROUPS[g].muscles : [])));
+}
+
+/** Title without the equipment part: "Lateral Raise (Cable)" → "lateral raise". */
+function baseName(title) {
+  return String(title).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * The exercises you usually do on one split day. An exercise belongs to the day when
+ * (a) one of its muscles (from the muscle mapping) is in the day's groups, and
+ * (b) you did it on that weekday at least twice in the last `weeks` weeks, or in the
+ *     most recent session on that weekday (a newly added exercise).
+ * Variants of the same movement ("Lateral Raise (Dumbbell)" / "(Cable)") collapse into
+ * the one you did most recently. If that finds nothing (a day you just added to the
+ * split), the exercises that mainly train its muscles, done most often lately, are used.
+ * Returns [{ key, history, count, pos }] in your usual exercise order.
+ */
+export function dayExercises(workouts, histories, weekday, groups, { overrides = {}, now = new Date(), weeks = 12 } = {}) {
+  const muscles = splitMuscles(groups);
+  if (!muscles.size) return [];
+  let primaryOnly = false;
+  const matches = (title) => {
+    const m = musclesFor(title, overrides);
+    return (primaryOnly ? m.primary : [...m.primary, ...m.secondary]).some((x) => muscles.has(x));
+  };
+  const since = now - weeks * 7 * DAY_MS;
+  const past = workouts.filter((w) => w.start <= now).sort((a, b) => a.start - b.start);
+  const onDay = past.filter((w) => w.start.getDay() === weekday);
+  let recent = onDay.filter((w) => w.start >= since);
+  if (!recent.length) recent = onDay.slice(-4);
+
+  const stats = new Map();
+  const add = (list) => list.forEach((w, wi) => {
+    w.exercises.forEach((e, i) => {
+      if (!histories.has(e.key) || !matches(e.title)) return;
+      const st = stats.get(e.key) || { key: e.key, count: 0, pos: 0, lastIdx: -1, last: 0 };
+      if (st.lastIdx === wi) return;
+      st.count++;
+      st.pos += w.exercises.length > 1 ? i / (w.exercises.length - 1) : 0;
+      st.lastIdx = wi;
+      st.last = Math.max(st.last, +w.start);
+      stats.set(e.key, st);
+    });
+  });
+
+  let items = [];
+  if (recent.length) {
+    add(recent);
+    const n = recent.length;
+    items = [...stats.values()].filter((st) => st.count >= 2 || st.lastIdx === n - 1 || n === 1);
+  }
+  if (!items.length) {
+    // Nothing for these muscles on this weekday: the lifts that mainly train them, most done lately.
+    primaryOnly = true;
+    stats.clear();
+    let pool = past.filter((w) => w.start >= since);
+    if (!pool.length) pool = past.slice(-12);
+    add(pool);
+    items = [...stats.values()].sort((a, b) => b.count - a.count).slice(0, 6);
+  }
+  // Collapse variants of the same movement, keeping the most recently done.
+  const byBase = new Map();
+  for (const st of items) {
+    const b = baseName(histories.get(st.key).title);
+    const cur = byBase.get(b);
+    if (!cur || st.last > cur.last) byBase.set(b, st);
+  }
+  return [...byBase.values()]
+    .map((st) => ({ key: st.key, history: histories.get(st.key), count: st.count, pos: st.pos / st.count }))
+    .sort((a, b) => a.pos - b.pos);
+}
+
+/** All seven days: [{ weekday, name, groups, label, rest, items }]. */
+export function weekPlan(workouts, histories, split, opts = {}) {
+  const sp = normalizeSplit(split);
+  return WEEKDAYS.map((name, d) => ({
+    weekday: d,
+    name,
+    groups: sp[d],
+    label: splitLabel(sp[d]),
+    rest: !sp[d].length,
+    items: sp[d].length ? dayExercises(workouts, histories, d, sp[d], opts) : [],
+  }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Lift status (Improving / Keep / Drop)                               */
+/* ------------------------------------------------------------------ */
+
+export const STATUS = {
+  drop: { label: 'Drop', order: 0 },
+  keep: { label: 'Keep', order: 1 },
+  improving: { label: 'Improving', order: 2 },
+};
+
+/**
+ * One status per lift, from its history and resolved next target:
+ *   drop      – stuck 3+ sessions, or under 5 reps last time → one small step down
+ *   improving – e1RM up over the last 3 sessions (≥1%, last one not lower than the one
+ *               before), or all sets hit 9 → go up / push for reps
+ *   keep      – anything else: same weight, beat the reps
+ * A fresh coach message wins: coach "stuck" → drop, coach "up" → improving.
+ */
+export function liftStatus(history, target) {
+  const sys = (target && target.system) || target || {};
+  const coach = target && target.source === 'coach' ? target.kind : null;
+  if (coach === 'stuck') return 'drop';
+  if (coach === 'up') return 'improving';
+  if (coach !== 'progress' && (sys.kind === 'stuck' || sys.kind === 'fix')) return 'drop';
+  if (sys.kind === 'up') return 'improving';
+  if (sys.kind === 'note') return 'keep';
+  const ss = history.sessions.slice(-3);
+  if (ss.length >= 2) {
+    const first = ss[0].best;
+    const last = ss[ss.length - 1].best;
+    const prev = ss[ss.length - 2].best;
+    if (first > 0 && last >= first * 1.01 && last >= prev) return 'improving';
+  }
+  return 'keep';
+}
+
+/** Last session's working sets, compact: "120×6, 110×7", "+15×5", "BW×12", "45s". */
+export function lastSetsText(history, session = history.sessions[history.sessions.length - 1]) {
+  if (!session) return '';
+  const main = session.sets.filter((x) => x.type !== 'dropset');
+  const sets = main.length ? main : session.sets;
+  const plus = history.equipment === 'bodyweight' ? '+' : '';
+  return sets.map((x) => {
+    const w = num(x.weight_kg);
+    const r = num(x.reps);
+    if (history.metric === 'duration' && !r) return `${num(x.duration_seconds)}s`;
+    if (w > 0) return `${plus}${compact(w)}×${r}`;
+    return `BW×${r}`;
+  }).join(', ');
+}
+
+/* ------------------------------------------------------------------ */
+/* Graphs: trends, improvers, stalled lifts                           */
+/* ------------------------------------------------------------------ */
+
+function bestIn(sessions, from, to) {
+  let b = 0;
+  for (const s of sessions) if (s.date > from && s.date <= to && s.best > b) b = s.best;
+  return b;
+}
+
+/**
+ * % change in e1RM (or best reps / time) over the last `weeks` weeks: the best of the
+ * last 2 weeks vs the best of the 2 weeks ending `weeks` ago (or, if there is none, the
+ * last session before then; or the first session for a newer lift). Null when the lift
+ * wasn't trained in the last 2 weeks or there is nothing to compare with.
+ */
+export function trendPct(history, weeks, now = new Date()) {
+  const ss = history.sessions;
+  if (!ss.length || history.metric === 'none') return null;
+  const win = 14 * DAY_MS;
+  const cur = bestIn(ss, now - win, +now);
+  if (!cur) return null;
+  const cutoff = now - weeks * 7 * DAY_MS;
+  let base = bestIn(ss, cutoff - win, cutoff);
+  if (!base) {
+    const before = ss.filter((s) => s.date <= cutoff);
+    if (before.length) base = before[before.length - 1].best;
+    else if (ss[0].date <= now - win) base = ss[0].best;
+  }
+  if (!base) return null;
+  return Math.round(((cur - base) / base) * 1000) / 10;
+}
+
+/** Top `n` lifts by % increase over the last `weeks` weeks (increases only). */
+export function biggestImprovers(histories, now = new Date(), { weeks = 4, n = 5 } = {}) {
+  const out = [];
+  for (const h of histories.values()) {
+    if (h.sessions.length < 2) continue;
+    const pct = trendPct(h, weeks, now);
+    if (pct != null && pct > 0) out.push({ key: h.key, history: h, pct });
+  }
+  return out.sort((a, b) => b.pct - a.pct).slice(0, n);
+}
+
+/**
+ * Lifts that are flat: still trained (last session within `activeDays`), at least two
+ * sessions since the best, and the best was set `minWeeks`+ weeks ago.
+ */
+export function stalledLifts(histories, now = new Date(), { minWeeks = 3, activeDays = 21 } = {}) {
+  const out = [];
+  for (const h of histories.values()) {
+    const ss = h.sessions;
+    if (ss.length < 3 || h.metric === 'none') continue;
+    if ((now - ss[ss.length - 1].date) / DAY_MS > activeDays) continue;
+    const bi = ss.findIndex((s) => s.best >= h.best - 1e-9);
+    if (ss.length - 1 - bi < 2) continue;
+    const weeks = (now - ss[bi].date) / (7 * DAY_MS);
+    if (weeks >= minWeeks) out.push({ key: h.key, history: h, weeks: Math.floor(weeks), since: ss[bi].date, best: h.best });
+  }
+  return out.sort((a, b) => b.weeks - a.weeks);
+}
+
+/** The session that set the best (for marking it on the chart). */
+export function bestSession(history) {
+  return history.sessions.find((s) => s.best >= history.best - 1e-9) || null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Bodyweight log                                                      */
+/* ------------------------------------------------------------------ */
+
+export const DEFAULT_BW_GOAL = 92;
+
+function splitCSVLine(line, delim) {
+  const out = [];
+  let cur = '';
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { out.push(cur.trim()); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/**
+ * Bodyweight entries from a CSV export (MacroFactor or any sheet with a date column and
+ * a weight column). Prefers the scale weight over trend weight; converts lb to kg.
+ * Handles "2026-12-31", "12/31/2026" and "31/12/2026" (day-first when any row needs it).
+ * Returns [{ date: 'YYYY-MM-DD', kg }], one per day, oldest first.
+ */
+export function parseBodyweightCSV(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return [];
+  const delim = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : (lines[0].includes('\t') ? '\t' : ',');
+  const rows = lines.map((l) => splitCSVLine(l, delim));
+  let hi = rows.findIndex((r) => r.some((c) => /date|day/i.test(c)) && r.some((c) => /weight|mass|kg|lb/i.test(c)));
+  let dateCol = 0;
+  let wCol = 1;
+  let lb = false;
+  if (hi >= 0) {
+    const h = rows[hi].map((c) => c.toLowerCase());
+    dateCol = h.findIndex((c) => /date|day/.test(c));
+    const pick = (re, not) => h.findIndex((c) => re.test(c) && !(not && not.test(c)));
+    wCol = [pick(/^(scale )?(body ?)?weight/, /trend|goal|target|change/), pick(/weight|mass/, /trend|goal|target|change|fat|lean/), pick(/trend/)].find((i) => i >= 0);
+    if (wCol == null) return [];
+    lb = /\blbs?\b|pound/.test(h[wCol]);
+  } else hi = -1;
+  const body = rows.slice(hi + 1);
+  const slashDates = body.map((r) => /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(r[dateCol] || '')).filter(Boolean);
+  const dayFirst = slashDates.some((m) => Number(m[1]) > 12);
+  const out = new Map();
+  for (const r of body) {
+    const raw = (r[dateCol] || '').trim();
+    let y, mo, d;
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(raw);
+    if (m) [y, mo, d] = [m[1], m[2], m[3]].map(Number);
+    else if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(raw))) {
+      const a = Number(m[1]); const b = Number(m[2]);
+      y = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+      [d, mo] = dayFirst ? [a, b] : [b, a];
+    } else {
+      const t = new Date(raw);
+      if (isNaN(t)) continue;
+      [y, mo, d] = [t.getFullYear(), t.getMonth() + 1, t.getDate()];
+    }
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) continue;
+    let v = parseFloat(String(r[wCol] || '').replace(',', '.'));
+    if (!isFinite(v)) continue;
+    if (lb) v *= 0.45359237;
+    if (v < 30 || v > 300) continue;
+    out.set(`${y}-${pad2(mo)}-${pad2(d)}`, Math.round(v * 10) / 10);
+  }
+  return [...out].map(([date, kg]) => ({ date, kg })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Merge new bodyweight entries into a log (same date → the new value), oldest first. */
+export function mergeBodyweight(log, entries) {
+  const m = new Map((log || []).map((e) => [e.date, e.kg]));
+  for (const e of entries || []) if (e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.kg > 0) m.set(e.date, e.kg);
+  return [...m].map(([date, kg]) => ({ date, kg })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* ------------------------------------------------------------------ */
 /* Everything at once                                                  */
 /* ------------------------------------------------------------------ */
 

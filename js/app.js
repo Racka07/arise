@@ -51,9 +51,11 @@ const idb = {
   },
 };
 
-const settings = Object.assign({ bodyweight: A.DEFAULT_BODYWEIGHT, sessionGoal: 4 }, LS.get('settings', {}));
+const settings = Object.assign({ bodyweight: A.DEFAULT_BODYWEIGHT, sessionGoal: 4, bwGoal: A.DEFAULT_BW_GOAL }, LS.get('settings', {}));
+settings.split = A.normalizeSplit(settings.split);
 const saveSettings = () => LS.set('settings', settings);
 let overrides = LS.get('muscleMap', {});
+let bwLog = LS.get('bwLog', []);
 
 /* ================================================================== */
 /* State & data loading                                                */
@@ -72,6 +74,10 @@ const state = {
   query: '',
   planDay: null,
   mapOpen: false,
+  splitOpen: null,
+  week: [], // weekPlan(): the seven split days with their usual exercises
+  graphKey: null, // exercise picked on the Progress tab
+  flash: '', // one-off message (e.g. after a CSV import)
 };
 
 async function fetchJSON(path) {
@@ -110,6 +116,7 @@ function recompute() {
     const sys = state.view.targets.get(h.key);
     if (sys) state.targets.set(h.key, A.resolveTarget(h, state.coach, sys));
   }
+  state.week = A.weekPlan(state.view.workouts, state.full.histories, settings.split, { overrides });
 }
 
 /* ================================================================== */
@@ -147,7 +154,18 @@ function metricValue(metric, v) {
   if (metric === 'duration') return `${fmt(v)} s`;
   return '—';
 }
-const targetOf = (h) => state.targets.get(h.key);
+function targetOf(h) {
+  let t = state.targets.get(h.key);
+  if (!t) {
+    t = A.resolveTarget(h, state.coach, A.nextTarget(h, { plateau: A.detectPlateau(h) }));
+    state.targets.set(h.key, t);
+  }
+  return t;
+}
+const statusOf = (h) => A.liftStatus(h, targetOf(h));
+const statusPill = (st) => `<span class="st st-${st}">${esc(A.STATUS[st].label)}</span>`;
+const shortTitle = (t) => String(t).replace(/\s*\(.*?\)/g, '').trim();
+const todayKey = () => A.dateKey(new Date());
 const targetText = (h) => A.formatTarget(targetOf(h), h);
 
 /* ================================================================== */
@@ -169,46 +187,55 @@ function syncLine() {
 
 /* ---------------- Home ---------------- */
 
-function liftCard(h, t, tone) {
-  const line = t.source === 'coach' ? t.reason : tone === 'bad'
-    ? `No new best in 3 sessions`
-    : `All sets hit ${A.REP_RANGE.max}+ at last weight`;
-  return `<a class="card tight lift-card" href="${liftLink(h.key)}">
-    <div class="name">${esc(h.title)}${gymPill(h)}</div>
-    <div class="lc-row"><div class="line">${esc(line)}</div><div class="target ${tone}">${esc(targetText(h))}</div></div></a>`;
-}
-
-function listByKind(kind) {
-  return state.view.visible
-    .filter((h) => isActive(h) && targetOf(h) && targetOf(h).kind === kind)
-    .sort((a, b) => lastSession(b).date - lastSession(a).date);
-}
-
-function viewHome() {
-  if (!state.workouts.length) return emptyState();
-  const stuck = listByKind('stuck');
-  const up = listByKind('up');
+function weekStrip() {
   const goal = Math.max(1, Number(settings.sessionGoal) || 4);
   const streak = A.gymStreak(state.view.workouts, new Date(), goal);
   const week = streak.thisWeek;
-  return `<header class="page-head compact"><h1>Today</h1><div class="sub">${syncLine()}${state.gym !== 'all' ? ` · @${esc(state.gym)}` : ''}</div></header>
+  return `<div class="strip"><span class="k">This week</span><b>${week}<small>/${goal}</small></b>
+    <span class="dots">${Array.from({ length: goal }, (_, i) => `<i class="${i < week ? 'on' : ''}"></i>`).join('')}</span>
+    <span class="k" style="margin-left:auto">Streak</span><b>${streak.streak}<small> wk</small></b></div>`;
+}
 
-  <section>
-    <div class="section-head"><h2>Stuck lifts</h2>${stuck.length > 3 ? `<a href="#/lifts?f=stuck">See all ${stuck.length}</a>` : ''}</div>
-    <div class="stack">${stuck.slice(0, 3).map((h) => liftCard(h, targetOf(h), 'bad')).join('') || '<p class="empty">Nothing stuck. Nice.</p>'}</div>
-  </section>
+function dayRow(it) {
+  const h = it.history;
+  const st = statusOf(h);
+  return `<a class="row day-row" href="${liftLink(h.key)}">
+    <div class="r1"><span class="name">${esc(h.title)}${gymPill(h)}</span>${statusPill(st)}</div>
+    <div class="r2"><span class="line">${esc(A.lastSetsText(h) || '—')}</span><b class="target t-${st}">${esc(targetText(h))}</b></div></a>`;
+}
 
-  <section class="section">
-    <div class="section-head"><h2>Ready to go up</h2>${up.length > 3 ? `<a href="#/lifts?f=up">See all ${up.length}</a>` : ''}</div>
-    <div class="stack">${up.slice(0, 3).map((h) => liftCard(h, targetOf(h), 'up')).join('') || `<p class="empty">No lift has hit ${A.REP_RANGE.max} reps on every set yet.</p>`}</div>
-  </section>
+function viewHome(params) {
+  if (!state.workouts.length) return emptyState();
+  const today = new Date().getDay();
+  const pick = params.has('day') ? Number(params.get('day')) : today;
+  const wd = pick >= 0 && pick <= 6 ? pick : today;
+  const day = state.week[wd];
+  const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const chips = `<nav class="days" aria-label="Pick a day">${order.map((d) => `<a href="${d === today ? '#/' : `#/?day=${d}`}" class="${d === wd ? 'on' : ''} ${state.week[d].rest ? 'rest' : ''} ${d === today ? 'today' : ''}" aria-label="${A.WEEKDAYS[d]}" ${d === wd ? 'aria-current="date"' : ''}>${letters[d]}</a>`).join('')}</nav>`;
+  const head = `<header class="page-head home-head"><div><h1>${esc(day.name)}${day.rest ? '' : ` <span class="dim">·</span> ${esc(day.label)}`}</h1>
+    <div class="sub">${wd === today ? syncLine() : `Preview · <a class="link" href="#/">Back to today</a>`}</div></div></header>${chips}`;
 
-  <section class="section tiles">
-    <div class="tile"><div class="tile-top"><span class="k">This week</span><span class="v">${week}<small> / ${goal}</small></span></div>
-      <div class="dots">${Array.from({ length: goal }, (_, i) => `<i class="${i < week ? 'on' : ''}"></i>`).join('')}</div></div>
-    <div class="tile"><div class="tile-top"><span class="k">Streak</span><span class="v">${streak.streak}<small> wk</small></span></div>
-      <div class="k" style="margin-top:7px;font-size:12px">Weeks with ${goal}+ sessions</div></div>
-  </section>`;
+  if (day.rest) {
+    const ahead = [];
+    for (let i = 1; i <= 7; i++) {
+      const d = state.week[(wd + i) % 7];
+      if (!d.rest) ahead.push(d);
+    }
+    return `${head}
+    <section class="card rest"><h2>Rest day</h2><p class="muted">Recover, eat, sleep. Next up: ${esc(ahead[0] ? ahead[0].name : '—')}.</p></section>
+    <section class="section"><div class="section-head"><h2>Week ahead</h2></div>
+      <div class="list">${ahead.map((d) => `<a class="row" href="#/?day=${d.weekday}"><div class="body">
+        <div class="name">${esc(d.name.slice(0, 3))} <span class="muted" style="font-weight:500">· ${esc(d.label)}</span></div>
+        <div class="line">${esc([...d.items].sort((a, b) => b.count - a.count).slice(0, 3).map((it) => shortTitle(it.history.title)).join(' · ') || 'No lifts logged for this day yet')}</div></div>
+        <span class="trend flat">›</span></a>`).join('')}</div></section>
+    <section class="section">${weekStrip()}</section>`;
+  }
+
+  const rows = [...day.items].sort((a, b) => (A.STATUS[statusOf(a.history)].order - A.STATUS[statusOf(b.history)].order) || (a.pos - b.pos));
+  return `${head}
+  ${rows.length ? `<div class="list">${rows.map(dayRow).join('')}</div>` : `<div class="card"><p class="muted">No ${esc(day.label.toLowerCase())} lifts logged on a ${esc(day.name)} yet. Edit your split in <a class="link" href="#/settings">Settings</a>.</p></div>`}
+  <section class="section">${weekStrip()}</section>`;
 }
 
 /* ---------------- Lifts ---------------- */
@@ -218,15 +245,16 @@ function viewLifts(params) {
   const f = params.get('f') || 'all';
   const q = state.query.toLowerCase();
   const all = [...state.view.visible].sort((a, b) => lastSession(b).date - lastSession(a).date);
-  const counts = { stuck: all.filter((h) => targetOf(h)?.kind === 'stuck').length, up: all.filter((h) => targetOf(h)?.kind === 'up').length };
+  const counts = { drop: 0, keep: 0, improving: 0 };
+  for (const h of all) counts[statusOf(h)]++;
   const rows = all
-    .filter((h) => f === 'all' || targetOf(h)?.kind === f)
+    .filter((h) => f === 'all' || statusOf(h) === f)
     .filter((h) => !q || h.title.toLowerCase().includes(q));
   const arrow = { up: '↑', down: '↓', flat: '→' };
   const chip = (id, label) => `<a class="chip" href="#/lifts${id === 'all' ? '' : `?f=${id}`}" aria-pressed="${f === id}">${label}</a>`;
   return `<header class="page-head"><div><h1>Lifts</h1><div class="sub">${all.length} exercises</div></div><a class="link" href="#/plan">Plan workout</a></header>
   <input class="search" type="search" id="q" placeholder="Search lifts" value="${esc(state.query)}" aria-label="Search lifts" autocomplete="off">
-  <div class="chips">${chip('all', 'All')}${chip('stuck', `Stuck ${counts.stuck}`)}${chip('up', `Ready to go up ${counts.up}`)}</div>
+  <div class="chips">${chip('all', 'All')}${chip('drop', `Drop ${counts.drop}`)}${chip('keep', `Keep ${counts.keep}`)}${chip('improving', `Improving ${counts.improving}`)}</div>
   ${rows.length ? `<div class="list">${rows.map((h) => {
     const s = lastSession(h);
     const tr = A.trendOf(h);
@@ -253,7 +281,7 @@ function viewLift(key) {
     <div class="sub muted" style="margin-top:6px;font-size:13px">${esc(muscles || 'No muscles mapped')}${r ? ` · <span class="pill">Rank ${r.rank}</span>` : ''}${gymPill(h)}</div></header>
 
   <section class="card">
-    <div class="row-between"><span class="muted" style="font-size:13px">Next session</span>${badge(t.kind)}</div>
+    <div class="row-between"><span class="muted" style="font-size:13px">Next session</span>${statusPill(A.liftStatus(h, t))}</div>
     <div class="hero-target">${esc(A.formatTarget(t, h))}</div>
     <p class="clamp2">${esc(t.reason)}</p>
     <div class="kv"><div><b>${metricValue(h.metric, h.best)}</b>${h.metric === 'e1rm' ? 'Best e1RM' : 'Best'}</div><div><b>${h.sessions.length}</b>Sessions</div><div><b>${esc(t.source === 'coach' ? 'Coach' : 'Auto')}</b>Target from</div></div>
@@ -261,7 +289,7 @@ function viewLift(key) {
 
   <section class="card section">
     <div class="section-head"><h2>${h.metric === 'e1rm' ? 'Estimated 1RM' : h.metric === 'reps' ? 'Best reps' : 'Best time'}</h2><span class="muted" style="font-size:13px">${esc(longDate(h.sessions[0].date))} – now</span></div>
-    <div class="chart" id="e1rm" data-key="${esc(key)}" style="height:200px"></div>
+    <div class="chart" data-chart="lift" data-key="${esc(key)}" style="height:200px"></div>
   </section>
 
   <section class="section">
@@ -281,33 +309,92 @@ function coachCard(m) {
 
 /* ---------------- Progress ---------------- */
 
+const pctText = (p) => (p == null ? '—' : `${p > 0 ? '+' : ''}${fmt(p, 1)}%`);
+const pctClass = (p) => (p == null || Math.abs(p) < 0.5 ? 'flat' : p > 0 ? 'up' : 'down');
+
+function graphLifts() {
+  return state.view.visible
+    .filter((h) => h.sessions.length >= 2 && h.metric !== 'none')
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
 function viewProgress() {
   if (!state.workouts.length) return emptyState();
   const v = state.view;
-  const weeks = A.weeklyHardSets(v.workouts, 12);
-  const done = weeks.filter((w) => !w.current);
-  const avg = done.length ? done.reduce((s, w) => s + w.sets, 0) / done.length : 0;
+  const now = new Date();
+  const lifts = graphLifts();
+  if (!state.graphKey || !lifts.some((h) => h.key === state.graphKey)) {
+    const active = lifts.filter((h) => isActive(h, 21));
+    const pool = active.length ? active : lifts;
+    state.graphKey = pool.length ? pool.reduce((a, b) => (b.sessions.length > a.sessions.length ? b : a)).key : null;
+  }
+  const g = state.graphKey ? state.full.histories.get(state.graphKey) : null;
+  // Trends are measured up to today, or up to the lift's last session if it's not been trained lately.
+  const anchor = g ? new Date(Math.min(+now, +lastSession(g).date + A.DAY_MS)) : now;
+  const t4 = g ? A.trendPct(g, 4, anchor) : null;
+  const t12 = g ? A.trendPct(g, 12, anchor) : null;
+  const stale = g && anchor < now - 14 * A.DAY_MS;
+
+  const improvers = A.biggestImprovers(v.visible.reduce((m, h) => m.set(h.key, h), new Map()), now);
+  const stalled = A.stalledLifts(v.visible.reduce((m, h) => m.set(h.key, h), new Map()), now).slice(0, 5);
+  const maxPct = Math.max(1, ...improvers.map((x) => x.pct));
+  const maxWk = Math.max(1, ...stalled.map((x) => x.weeks));
+
   const { min, max } = A.WEEKLY_TARGET;
   const scaleMax = Math.max(max * 1.5, ...v.scan.map((s) => s.sets));
   const pct = (x) => `${(Math.min(x, scaleMax) / scaleMax) * 100}%`;
   const prs = v.prs.filter((p) => v.visible.some((h) => h.key === p.key)).slice(0, 10);
+
+  const bw = bwLog;
+  const lastBw = bw[bw.length - 1];
+  const goal = Number(settings.bwGoal) || A.DEFAULT_BW_GOAL;
+  const toGo = lastBw ? Math.round((goal - lastBw.kg) * 10) / 10 : null;
+
   const banners = [];
   if (v.deload.warn) banners.push(`<div class="banner t-stuck"><span><b>Deload week?</b> No new record in ${v.deload.weeksSincePR} weeks.</span></div>`);
   if (v.repRange.warn) banners.push(`<div class="banner t-fix"><span><b>Rep range:</b> ${Math.round(v.repRange.inShare * 100)}% of sets in ${A.REP_RANGE.min}–${A.REP_RANGE.max}. Go one step ${v.repRange.direction === 'low' ? 'lighter' : 'heavier'}.</span></div>`);
+  const hbar = (x, width, value, cls) => `<a class="hbar" href="${liftLink(x.key)}"><div class="r1"><span class="name">${esc(x.history.title)}</span><span class="n ${cls}">${value}</span></div>
+    <div class="track"><div class="fill ${cls}" style="width:${width}%"></div></div></a>`;
+
   return `<header class="page-head"><div><h1>Progress</h1><div class="sub">${state.gym === 'all' ? 'All gyms' : '@' + esc(state.gym)}</div></div></header>
   ${banners.length ? `<div class="stack" style="margin-bottom:16px">${banners.join('')}</div>` : ''}
 
   <section class="card">
-    <div class="section-head"><h2>Hard sets per week</h2><span class="muted" style="font-size:13px">avg ${fmt(avg)}</span></div>
-    <div class="chart" id="weekly" style="height:160px" data-weeks='${esc(JSON.stringify(weeks.map((w) => ({ k: w.key, s: w.sets, n: w.sessions, c: w.current }))))}'></div>
+    <select id="graph-lift" class="select select-inline" aria-label="Exercise">${lifts.map((h) => `<option value="${esc(h.key)}" ${h.key === state.graphKey ? 'selected' : ''}>${esc(h.title)}${h.gymSpecific && multiGym() ? ` @${esc(h.gym)}` : ''}</option>`).join('')}</select>
+    ${g ? `<div class="trend-chips"><span class="tc ${pctClass(t4)}"><small>4 wk</small>${pctText(t4)}</span><span class="tc ${pctClass(t12)}"><small>12 wk</small>${pctText(t12)}</span>
+      <span class="muted" style="margin-left:auto;font-size:12px;align-self:flex-end">${g.metric === 'e1rm' ? 'e1RM' : g.metric === 'reps' ? 'Best reps' : 'Best time'}${stale ? ` · to ${esc(shortDate(lastSession(g).date))}` : ''}</span></div>
+    <div class="chart" data-chart="graph" data-key="${esc(g.key)}" style="height:190px"></div>` : '<p class="empty">Log an exercise twice to see its graph.</p>'}
   </section>
 
   <section class="card section">
-    <div class="section-head"><h2>Sets per muscle</h2><span class="muted" style="font-size:13px">Last 7 days</span></div>
-    ${v.scan.map((s) => `<div class="mbar"><span>${esc(s.label.split(" / ")[0])}</span>
+    <div class="section-head"><h2>Biggest improvers</h2><span class="muted" style="font-size:13px">Last 4 weeks</span></div>
+    ${improvers.length ? improvers.map((x) => hbar(x, (x.pct / maxPct) * 100, pctText(x.pct), 'good')).join('') : '<p class="empty">No lift went up in the last 4 weeks.</p>'}
+  </section>
+
+  <section class="card section">
+    <div class="section-head"><h2>Stalled</h2><span class="muted" style="font-size:13px">No new best in 3+ weeks</span></div>
+    ${stalled.length ? stalled.map((x) => hbar(x, (x.weeks / maxWk) * 100, `${x.weeks} wk`, 'bad')).join('') : '<p class="empty">Nothing stalled. Keep pushing.</p>'}
+  </section>
+
+  <section class="card section">
+    <div class="section-head"><h2>Sets per muscle</h2><span class="muted" style="font-size:13px">Last 7 days · target ${min}–${max}</span></div>
+    ${v.scan.map((s) => `<div class="mbar"><span>${esc(s.label.split(' / ')[0])}</span>
       <div class="track" title="${esc(s.label)}: ${fmt(s.sets, 1)} sets"><div class="band" style="left:${pct(min)};width:${pct(max - min)}"></div><div class="fill ${s.status === 'low' ? 'low' : ''}" style="width:${pct(s.sets)}"></div></div>
       <span class="n">${fmt(s.sets, s.sets % 1 ? 1 : 0)}</span></div>`).join('')}
     <div class="legend"><span><i style="background:color-mix(in srgb,var(--good) 35%,transparent)"></i>Target ${min}–${max}</span><span><i style="background:var(--accent)"></i>On target</span><span><i style="background:var(--warn)"></i>Low</span></div>
+  </section>
+
+  <section class="card section" id="bw-card">
+    <div class="section-head"><h2>Bodyweight</h2><span class="muted" style="font-size:13px">${lastBw ? `${fmt(lastBw.kg, 1)} kg · ${toGo > 0 ? `${fmt(toGo, 1)} kg to ${fmt(goal, 1)}` : toGo < 0 ? `${fmt(-toGo, 1)} kg over ${fmt(goal, 1)}` : 'at goal'}` : `Goal ${fmt(goal, 1)} kg`}</span></div>
+    ${bw.length ? `<div class="chart" data-chart="bw" style="height:160px"></div>` : '<p class="empty">No entries yet. Add today’s weight or import a MacroFactor CSV.</p>'}
+    <form id="bw-form" class="bw-form">
+      <input type="date" name="date" value="${todayKey()}" max="${todayKey()}" aria-label="Date">
+      <input type="number" name="kg" step="0.1" min="30" max="300" inputmode="decimal" placeholder="kg" aria-label="Bodyweight in kg" required>
+      <button class="btn primary small" type="submit">Add</button>
+      <label class="btn small" for="bw-file">Import CSV</label>
+      <input type="file" id="bw-file" accept=".csv,text/csv,text/plain" hidden>
+    </form>
+    ${state.flash ? `<p class="flash">${esc(state.flash)}</p>` : ''}
   </section>
 
   <section class="section">
@@ -352,8 +439,19 @@ function viewSettings() {
   return `<header class="page-head"><div><h1>Settings</h1><div class="sub">Saved on this device</div></div></header>
   <form id="settings-form" class="list">
     <label class="field"><span>Bodyweight</span><span><input type="number" name="bodyweight" min="30" max="300" step="0.1" value="${esc(settings.bodyweight)}" inputmode="decimal"> <span class="muted">kg</span></span></label>
+    <label class="field"><span>Goal bodyweight</span><span><input type="number" name="bwGoal" min="30" max="300" step="0.1" value="${esc(settings.bwGoal)}" inputmode="decimal"> <span class="muted">kg</span></span></label>
     <label class="field"><span>Sessions per week goal</span><input type="number" name="sessionGoal" min="1" max="7" step="1" value="${esc(settings.sessionGoal)}" inputmode="numeric"></label>
   </form>
+
+  <section class="section">
+    <div class="section-head"><h2>Weekly split</h2><button class="link" style="background:none;border:0;cursor:pointer" data-action="split-reset">Reset</button></div>
+    <div class="list">${[1, 2, 3, 4, 5, 6, 0].map((d) => {
+      const groups = settings.split[d];
+      return `<details class="map" data-day="${d}" ${state.splitOpen === d ? 'open' : ''}><summary><span class="name" style="font-weight:500">${A.WEEKDAYS[d]}</span><span class="muted" style="font-size:13px">${groups.length ? esc(A.splitLabel(groups)) : 'Rest'}</span></summary>
+        <div class="mchips">${Object.entries(A.SPLIT_GROUPS).map(([k, g]) => `<button class="chip" data-action="split" data-day="${d}" data-group="${k}" aria-pressed="${groups.includes(k)}">${esc(g.label)}</button>`).join('')}</div></details>`;
+    }).join('')}</div>
+    <p class="muted" style="font-size:13px;margin-top:8px">Each day lists the lifts you usually do on that weekday that train its muscles (see Muscle mapping below).</p>
+  </section>
 
   <section class="section">
     <div class="section-head"><h2>Gym</h2></div>
@@ -384,6 +482,7 @@ function viewSettings() {
       <div class="field"><span>Last workout</span><span class="muted">${esc(longDate(state.full.lastSynced))}${state.status === 'offline' ? ' · offline copy' : ''}</span></div>
       <div class="field"><span>Workouts</span><span class="muted">${state.workouts.length}</span></div>
       <div class="field"><span>Coach messages</span><span class="muted">${state.coach.length}</span></div>
+      <div class="field"><span>Bodyweight entries</span><span class="muted">${bwLog.length}${bwLog.length ? ` · <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-action="bw-clear">Clear</button>` : ''}</span></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:12px"><button class="btn" data-action="reload">Reload data</button><button class="btn danger" data-action="reset">Reset settings</button></div>
   </section>`;
@@ -403,36 +502,45 @@ function showTip(html, x, y) {
 }
 const hideTip = () => { $('#tooltip').hidden = true; };
 
-function drawLine() {
-  const el = $('#e1rm');
-  if (!el) return;
-  const h = state.full.histories.get(el.dataset.key);
-  if (!h) return;
-  const pts = h.sessions.map((s) => ({ x: +s.date, y: s.best, s }));
+/**
+ * Thin line chart with a time axis. pts: [{ x: ms, y, tip }].
+ * opts: { label, area, goal, mark: index of the point to ring + its label, yFmt }
+ */
+function drawSeries(el, pts, opts = {}) {
+  if (!el || !pts.length) return;
   const W = Math.max(260, el.clientWidth);
-  const H = el.clientHeight || 200;
-  const m = { l: 40, r: 8, t: 10, b: 22 };
+  const H = el.clientHeight || 190;
+  const m = { l: 38, r: 10, t: 14, b: 22 };
   let x0 = Math.min(...pts.map((p) => p.x)), x1 = Math.max(...pts.map((p) => p.x));
   if (x0 === x1) { x0 -= 7 * DAY; x1 += 7 * DAY; }
-  let y0 = Math.min(...pts.map((p) => p.y)), y1 = Math.max(...pts.map((p) => p.y));
-  const pad = (y1 - y0) * 0.15 || Math.max(1, y1 * 0.1);
+  const ys = pts.map((p) => p.y).concat(opts.goal != null ? [opts.goal] : []);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = (y1 - y0) * 0.15 || Math.max(1, y1 * 0.05);
   y0 = Math.max(0, y0 - pad); y1 += pad;
   const sx = (x) => m.l + ((x - x0) / (x1 - x0)) * (W - m.l - m.r);
   const sy = (y) => H - m.b - ((y - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const yf = opts.yFmt || ((y) => fmt(y));
   const yt = [0, 0.5, 1].map((f) => y0 + (y1 - y0) * f);
   const xt = [x0, (x0 + x1) / 2, x1];
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('');
   const area = `${line}L${sx(pts[pts.length - 1].x).toFixed(1)},${H - m.b}L${sx(pts[0].x).toFixed(1)},${H - m.b}Z`;
   const last = pts[pts.length - 1];
-  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(h.title)} progress">
-    <defs><linearGradient id="fadeAccent" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3d8bff" stop-opacity=".25"/><stop offset="1" stop-color="#3d8bff" stop-opacity="0"/></linearGradient></defs>
+  const mk = opts.mark != null ? pts[opts.mark] : null;
+  const mkX = mk ? sx(mk.x) : 0;
+  const mkAnchor = mkX > W - 70 ? 'end' : mkX < m.l + 40 ? 'start' : 'middle';
+  const gid = 'g' + Math.random().toString(36).slice(2, 8);
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || 'Chart')}">
+    <defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3d8bff" stop-opacity=".18"/><stop offset="1" stop-color="#3d8bff" stop-opacity="0"/></linearGradient></defs>
     <g class="grid">${yt.map((y) => `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(y)}" y2="${sy(y)}"/>`).join('')}</g>
-    <g class="axis">${yt.map((y) => `<text x="${m.l - 8}" y="${sy(y) + 4}" text-anchor="end">${fmt(y)}</text>`).join('')}
+    <g class="axis">${yt.map((y) => `<text x="${m.l - 8}" y="${sy(y) + 4}" text-anchor="end">${esc(yf(y))}</text>`).join('')}
       ${xt.map((x, i) => `<text x="${sx(x)}" y="${H - 4}" text-anchor="${['start', 'middle', 'end'][i]}">${esc(new Date(x).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }))}</text>`).join('')}</g>
-    ${pts.length > 1 ? `<path class="area" d="${area}"/><path class="line" d="${line}"/>` : ''}
-    <circle class="pt" cx="${sx(last.x)}" cy="${sy(last.y)}" r="4"/>
-    <line class="cross" style="opacity:0" y1="${m.t}" y2="${H - m.b}" x1="-10" x2="-10"/>
-    <circle class="pt hover" style="opacity:0" r="4" cx="-10" cy="-10"/>
+    ${opts.goal != null ? `<line class="goal" x1="${m.l}" x2="${W - m.r}" y1="${sy(opts.goal)}" y2="${sy(opts.goal)}"/><text class="goal-t" x="${W - m.r}" y="${sy(opts.goal) - 5}" text-anchor="end">Goal ${esc(yf(opts.goal))}</text>` : ''}
+    ${pts.length > 1 ? `${opts.area ? `<path d="${area}" fill="url(#${gid})"/>` : ''}<path class="line" d="${line}"/>` : ''}
+    ${opts.dots ? pts.map((p) => `<circle class="dot" cx="${sx(p.x)}" cy="${sy(p.y)}" r="1.6"/>`).join('') : ''}
+    ${mk ? `<circle class="best" cx="${mkX}" cy="${sy(mk.y)}" r="5.5"/><text class="best-t" x="${mkX}" y="${Math.max(10, sy(mk.y) - 10)}" text-anchor="${mkAnchor}">${esc(opts.markLabel || '')}</text>` : ''}
+    <circle class="pt" cx="${sx(last.x)}" cy="${sy(last.y)}" r="3.5"/>
+    <line class="cross" style="opacity:0" y1="${m.t}" y2="${H - m.b}" x1="0" x2="0"/>
+    <circle class="pt hover" style="opacity:0" r="4" cx="0" cy="0"/>
     <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" data-hit/>
   </svg>`;
   const svg = $('svg', el);
@@ -446,7 +554,7 @@ function drawLine() {
     cross.style.opacity = dot.style.opacity = 1;
     cross.setAttribute('x1', sx(best.x)); cross.setAttribute('x2', sx(best.x));
     dot.setAttribute('cx', sx(best.x)); dot.setAttribute('cy', sy(best.y));
-    showTip(`<b>${metricValue(h.metric, best.y)}</b> <span class="muted">${esc(shortDate(best.x))}</span><br><span class="muted">${esc(setText(best.s.bestSet))}</span>`, rect.left + sx(best.x), rect.top + sy(best.y));
+    showTip(best.tip, rect.left + sx(best.x), rect.top + sy(best.y));
   };
   const hit = $('[data-hit]', svg);
   hit.addEventListener('pointermove', move);
@@ -454,39 +562,30 @@ function drawLine() {
   hit.addEventListener('pointerleave', () => { hideTip(); cross.style.opacity = dot.style.opacity = 0; });
 }
 
-function drawBars() {
-  const el = $('#weekly');
-  if (!el) return;
-  const weeks = JSON.parse(el.dataset.weeks);
-  const W = Math.max(260, el.clientWidth);
-  const H = el.clientHeight || 160;
-  const m = { l: 28, r: 4, t: 8, b: 22 };
-  const max = Math.max(10, ...weeks.map((w) => w.s));
-  const top = Math.ceil(max / 10) * 10;
-  const bw = (W - m.l - m.r) / weeks.length;
-  const sy = (v) => H - m.b - (v / top) * (H - m.t - m.b);
-  const ticks = [0, top / 2, top];
-  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Hard sets per week, last ${weeks.length} weeks">
-    <g class="grid">${ticks.map((t) => `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}"/>`).join('')}</g>
-    <g class="axis">${ticks.map((t) => `<text x="${m.l - 6}" y="${sy(t) + 4}" text-anchor="end">${t}</text>`).join('')}
-      ${weeks.map((w, i) => (i % 3 === 0 || i === weeks.length - 1) ? `<text x="${m.l + bw * i + bw / 2}" y="${H - 4}" text-anchor="middle">${esc(i === weeks.length - 1 ? 'Now' : shortDate(w.k + 'T00:00:00'))}</text>` : '').join('')}</g>
-    ${weeks.map((w, i) => {
-      const x = m.l + bw * i + bw * 0.18;
-      const y = sy(w.s);
-      const hh = Math.max(w.s ? 3 : 0, H - m.b - y);
-      return `<rect class="bar${w.c ? ' cur' : ''}" x="${x}" y="${H - m.b - hh}" width="${bw * 0.64}" height="${hh}" rx="4"/>
-        <rect x="${m.l + bw * i}" y="0" width="${bw}" height="${H}" fill="transparent" data-i="${i}"/>`;
-    }).join('')}
-  </svg>`;
-  el.querySelectorAll('[data-i]').forEach((r) => {
-    const show = () => {
-      const w = weeks[Number(r.dataset.i)];
-      const rect = r.getBoundingClientRect();
-      showTip(`<b>${w.s} sets</b> · ${w.n} session${w.n === 1 ? '' : 's'}<br><span class="muted">Week of ${esc(shortDate(w.k + 'T00:00:00'))}${w.c ? ' (so far)' : ''}</span>`, rect.left + rect.width / 2, rect.top + sy(w.s));
-    };
-    r.addEventListener('pointerenter', show);
-    r.addEventListener('pointerdown', show);
-    r.addEventListener('pointerleave', hideTip);
+function liftPoints(h) {
+  return h.sessions.map((s) => ({
+    x: +s.date, y: s.best,
+    tip: `<b>${metricValue(h.metric, s.best)}</b> <span class="muted">${esc(shortDate(s.date))}</span><br><span class="muted">${esc(setText(s.bestSet))}</span>`,
+  }));
+}
+
+function drawCharts() {
+  document.querySelectorAll('[data-chart]').forEach((el) => {
+    const kind = el.dataset.chart;
+    if (kind === 'lift' || kind === 'graph') {
+      const h = state.full.histories.get(el.dataset.key);
+      if (!h) return;
+      const best = A.bestSession(h);
+      const idx = h.sessions.indexOf(best);
+      drawSeries(el, liftPoints(h), {
+        label: `${h.title} progress`, area: kind === 'lift',
+        mark: idx >= 0 ? idx : null,
+        markLabel: best ? `Best ${setText(best.bestSet)}` : '',
+      });
+    } else if (kind === 'bw') {
+      const pts = bwLog.map((e) => ({ x: +new Date(e.date + 'T12:00:00'), y: e.kg, tip: `<b>${fmt(e.kg, 1)} kg</b> <span class="muted">${esc(shortDate(e.date + 'T12:00:00'))}</span>` }));
+      drawSeries(el, pts, { label: 'Bodyweight', goal: Number(settings.bwGoal) || A.DEFAULT_BW_GOAL, dots: pts.length <= 90, yFmt: (y) => fmt(y, y < 100 ? 1 : 0) });
+    }
   });
 }
 
@@ -513,7 +612,7 @@ function render() {
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   const views = {
-    home: viewHome, lifts: () => viewLifts(r.params), lift: () => viewLift(r.arg), exercise: () => viewLift(r.arg),
+    home: () => viewHome(r.params), lifts: () => viewLifts(r.params), lift: () => viewLift(r.arg), exercise: () => viewLift(r.arg),
     plan: viewPlan, progress: viewProgress, settings: viewSettings,
   };
   const main = $('#view');
@@ -521,14 +620,13 @@ function render() {
   const same = location.hash === lastHash;
   const y = window.scrollY;
   const focusQ = document.activeElement && document.activeElement.id === 'q';
-  main.innerHTML = (views[r.name] || viewHome)();
+  main.innerHTML = (views[r.name] || views.home)();
   window.scrollTo(0, same ? y : 0);
   if (focusQ) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   lastHash = location.hash;
   const titles = { home: 'Today', lifts: 'Lifts', plan: 'Plan', progress: 'Progress', settings: 'Settings' };
   document.title = (r.name === 'lift' || r.name === 'exercise') && r.arg ? `${state.full.histories.get(r.arg)?.title || 'Lift'} · ARISE` : `${titles[r.name] || 'Today'} · ARISE`;
-  drawLine();
-  drawBars();
+  drawCharts();
 }
 
 /* ================================================================== */
@@ -560,6 +658,20 @@ document.addEventListener('click', (ev) => {
     overrides = rest;
     LS.set('muscleMap', overrides);
     recompute(); render();
+  } else if (a === 'split') {
+    ev.preventDefault();
+    const d = Number(t.dataset.day);
+    const g = t.dataset.group;
+    const cur = new Set(settings.split[d]);
+    if (cur.has(g)) cur.delete(g); else cur.add(g);
+    settings.split = A.normalizeSplit({ ...settings.split, [d]: Object.keys(A.SPLIT_GROUPS).filter((k) => cur.has(k)) });
+    state.splitOpen = d;
+    saveSettings(); recompute(); render();
+  } else if (a === 'split-reset') {
+    settings.split = A.normalizeSplit(A.DEFAULT_SPLIT);
+    saveSettings(); recompute(); render();
+  } else if (a === 'bw-clear') {
+    if (confirm('Delete all bodyweight entries on this device?')) { bwLog = []; LS.set('bwLog', bwLog); render(); }
   } else if (a === 'reload') {
     state.status = 'loading';
     load().then(render);
@@ -578,17 +690,51 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.id === 'plan-day') { state.planDay = t.value; render(); return; }
+  if (t.id === 'graph-lift') { state.graphKey = t.value; render(); return; }
+  if (t.id === 'bw-file' && t.files && t.files[0]) {
+    t.files[0].text().then((text) => {
+      const entries = A.parseBodyweightCSV(text);
+      addBodyweight(entries);
+      state.flash = entries.length ? `Imported ${entries.length} entries.` : 'No date and weight columns found in that file.';
+      render();
+      state.flash = '';
+    });
+    return;
+  }
   if (t.form && t.form.id === 'settings-form') {
     const f = new FormData(t.form);
     const bw = Number(f.get('bodyweight'));
     const goal = Math.round(Number(f.get('sessionGoal')));
+    const bwGoal = Number(f.get('bwGoal'));
+    if (bwGoal >= 30 && bwGoal <= 300) settings.bwGoal = bwGoal;
     if (bw >= 30 && bw <= 300) settings.bodyweight = bw;
     if (goal >= 1 && goal <= 7) settings.sessionGoal = goal;
     saveSettings(); recompute(); render();
   }
 });
-document.addEventListener('submit', (ev) => ev.preventDefault());
+function addBodyweight(entries) {
+  if (!entries.length) return;
+  bwLog = A.mergeBodyweight(bwLog, entries);
+  LS.set('bwLog', bwLog);
+  // The newest weigh-in also becomes the bodyweight used for ranks.
+  settings.bodyweight = bwLog[bwLog.length - 1].kg;
+  saveSettings(); recompute();
+}
+
+document.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (ev.target.id === 'bw-form') {
+    const f = new FormData(ev.target);
+    const kgv = Number(String(f.get('kg')).replace(',', '.'));
+    const date = String(f.get('date') || todayKey());
+    if (kgv >= 30 && kgv <= 300 && /^\d{4}-\d{2}-\d{2}$/.test(date)) { addBodyweight([{ date, kg: Math.round(kgv * 10) / 10 }]); render(); }
+  }
+});
 document.addEventListener('toggle', (ev) => {
+  if (ev.target.matches && ev.target.matches('details.map[data-day]')) {
+    if (ev.target.open) state.splitOpen = Number(ev.target.dataset.day);
+    else if (state.splitOpen === Number(ev.target.dataset.day)) state.splitOpen = null;
+  }
   if (ev.target.classList && ev.target.classList.contains('all-map')) {
     state.mapOpen = ev.target.open;
     const sm = ev.target.querySelector('summary');
@@ -597,7 +743,7 @@ document.addEventListener('toggle', (ev) => {
 }, true);
 
 let resizeTimer;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawLine(); drawBars(); }, 150); });
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawCharts, 150); });
 window.addEventListener('hashchange', render);
 window.addEventListener('scroll', hideTip, { passive: true });
 
