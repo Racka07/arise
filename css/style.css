@@ -308,3 +308,6 @@ details.all-map > summary::-webkit-details-marker { display: none; }
 .bw-form label.btn { cursor: pointer; }
 .flash { margin-top: 8px; color: var(--good); font-size: 13px; }
 .card .btn:not(.primary) { background: var(--card-2); }
+.boot-err { text-align: center; padding: 64px 12px; }
+.boot-err h2 { margin-bottom: 8px; }
+.boot-err p { color: var(--muted); font-size: 14px; margin-bottom: 18px; word-break: break-word; }

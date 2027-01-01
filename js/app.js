@@ -1,5 +1,6 @@
 // ARISE – UI layer. All number crunching lives in analysis.js.
-import * as A from './analysis.js';
+// The version query keeps app.js and analysis.js in step when the browser caches one of them.
+import * as A from './analysis.js?v=20270101b';
 
 /* ================================================================== */
 /* Storage                                                             */
@@ -19,6 +20,7 @@ const LS = {
 };
 
 // IndexedDB keeps the last good copy of each data file, for offline use only.
+const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise((res) => setTimeout(() => res(fallback), ms))]);
 const idb = {
   open() {
     return new Promise((resolve, reject) => {
@@ -90,7 +92,7 @@ async function fetchJSON(path) {
     idb.put(path, data);
     return { status: 'ok', data };
   } catch (error) {
-    const cached = await idb.get(path);
+    const cached = await withTimeout(idb.get(path), 3000, null);
     if (cached) return { status: 'offline', data: cached.data, savedAt: cached.savedAt, error };
     return { status: 'error', error };
   }

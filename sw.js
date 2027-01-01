@@ -2,9 +2,10 @@
 // App shell: network-first with an offline fallback, so updates show up right away.
 // Data files (data/*.json) are never touched here: the app always fetches them
 // fresh and keeps its own offline copy in IndexedDB.
-const CACHE = 'arise-shell-v5';
+const CACHE = 'arise-shell-v6';
+const V = '20270101b';
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'js/app.js', 'js/analysis.js',
+  './', 'index.html', `css/style.css?v=${V}`, `js/app.js?v=${V}`, `js/analysis.js?v=${V}`,
   'manifest.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
@@ -25,7 +26,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.includes('/data/')) return; // never cache workout / coach data
   e.respondWith(
-    fetch(e.request)
+    // Revalidate with the server so a freshly deployed file is never skipped for a cached one.
+    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' }))
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
