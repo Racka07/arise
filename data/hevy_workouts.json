@@ -25345,5 +25345,143 @@
         ]
       }
     ]
+  },
+  {
+    "id": "26ab4d33-f088-489e-b4df-36dcfe79c93f",
+    "title": "Chest and back",
+    "routine_id": "c2b952dd-1df9-4909-8f56-b6e63ee1188c",
+    "description": "Anytime fitness gym again couldn’t log cables",
+    "start_time": "2027-01-01T21:09:12+00:00",
+    "end_time": "2027-01-01T22:12:27+00:00",
+    "updated_at": "2027-01-01T22:12:55.500Z",
+    "created_at": "2027-01-01T22:12:55.500Z",
+    "exercises": [
+      {
+        "index": 0,
+        "title": "Chest Press (Machine)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "7EB3F7C3",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 110,
+            "reps": 5,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 100,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "title": "Pull Up (Weighted)",
+        "notes": "Clean reps",
+        "pinned_notes": [
+          {
+            "id": "b6048990-324e-48a4-96bf-4ff1623c373a",
+            "content": "Clean reps",
+            "created_at": "2027-01-01T21:21:02.775Z"
+          }
+        ],
+        "exercise_template_id": "729237D1",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 12.5,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 12.5,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "title": "T Bar Row",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "08A2974E",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 55,
+            "reps": 6,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 55,
+            "reps": 5,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Seated Cable Row - V Grip (Cable)",
+        "notes": null,
+        "pinned_notes": [],
+        "exercise_template_id": "0393F233",
+        "superset_id": null,
+        "sets": [
+          {
+            "index": 0,
+            "type": "normal",
+            "weight_kg": 82,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          },
+          {
+            "index": 1,
+            "type": "normal",
+            "weight_kg": 77,
+            "reps": 7,
+            "distance_meters": null,
+            "duration_seconds": null,
+            "rpe": null,
+            "custom_metric": null
+          }
+        ]
+      }
+    ]
   }
 ]
